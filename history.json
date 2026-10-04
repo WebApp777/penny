@@ -72,8 +72,36 @@
     "timestamp": "2026-10-04T15:37:50.980Z"
   },
   {
+    "action": "delete_device",
+    "serialNumber": "второй",
+    "id": "hist_1791128792661_vbni7t",
+    "timestamp": "2026-10-04T15:46:32.661Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "первый",
+    "id": "hist_1791128794281_ruftfk",
+    "timestamp": "2026-10-04T15:46:34.281Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "первый",
+    "product": "Тест",
+    "device": "Коммутатор",
+    "id": "hist_1791128820656_vl7dh8",
+    "timestamp": "2026-10-04T15:47:00.656Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "второй",
+    "product": "Тест",
+    "device": "Коммутатор",
+    "id": "hist_1791128845235_fvgf6i",
+    "timestamp": "2026-10-04T15:47:25.235Z"
+  },
+  {
     "action": "create_record",
-    "recordId": "rec_1791128348417",
+    "recordId": "rec_1791129258942",
     "username": "admin",
     "requestNumber": "1",
     "importance": "2",
@@ -82,7 +110,7 @@
     "replaceSerial": "",
     "product": "Тест",
     "techType": "Коммутатор",
-    "location": "2",
+    "location": "1",
     "newLocation": "3",
     "description": "",
     "malfunctionDate": "",
@@ -107,7 +135,7 @@
       "product": "Тест",
       "techType": "Коммутатор",
       "newTechType": "",
-      "location": "2",
+      "location": "1",
       "newLocation": "3",
       "description": "",
       "newSPRequisites": "",
@@ -120,15 +148,15 @@
       "replaceType": "",
       "replaceLocation": "",
       "completed": true,
-      "id": "rec_1791128348417",
-      "createdAt": "2026-10-04T15:39:08.417Z"
+      "id": "rec_1791129258942",
+      "createdAt": "2026-10-04T15:54:18.942Z"
     },
-    "id": "hist_1791128348420_ska0xh",
-    "timestamp": "2026-10-04T15:39:08.420Z"
+    "id": "hist_1791129258944_nddl9t",
+    "timestamp": "2026-10-04T15:54:18.944Z"
   },
   {
     "action": "update_record",
-    "recordId": "rec_1791128348417",
+    "recordId": "rec_1791129258942",
     "username": "admin",
     "requestNumber": "1",
     "importance": "2",
@@ -139,7 +167,7 @@
     "newDeviceType": "",
     "product": "Тест",
     "techType": "Коммутатор",
-    "location": "2",
+    "location": "1",
     "newLocation": "3",
     "description": "",
     "malfunctionDate": "",
@@ -160,7 +188,7 @@
     "statusChanged": false,
     "completedChanged": false,
     "changes": {
-      "id": "rec_1791128348417",
+      "id": "rec_1791129258942",
       "requestNumber": "1",
       "importance": "2",
       "status": "move",
@@ -169,7 +197,7 @@
       "product": "Тест",
       "techType": "Коммутатор",
       "newTechType": "",
-      "location": "2",
+      "location": "1",
       "newLocation": "3",
       "description": "",
       "newSPRequisites": "",
@@ -188,7 +216,7 @@
       "newDeviceSerial": "",
       "newDeviceType": ""
     },
-    "id": "hist_1791128373351_orjfsz",
-    "timestamp": "2026-10-04T15:39:33.351Z"
+    "id": "hist_1791129272051_ujp0wz",
+    "timestamp": "2026-10-04T15:54:32.051Z"
   }
 ]

@@ -93,15 +93,32 @@ function getHistoryForSerial(serialNumber) {
   if (!serialNumber) return [];
   try {
     const history = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf-8'));
-    return history.filter(h => {
-      if (!h) return false;
-      return (
-        h.serialNumber === serialNumber ||
+    // Серийный номер заявки могли изменить при редактировании: события заявки
+    // относятся к её ТЕКУЩЕМУ серийному номеру, а не к тому, с которым
+    // заявка создавалась (сам файл истории не меняем)
+    const currentSerial = {};
+    try {
+      JSON.parse(fs.readFileSync(RECORDS_FILE, 'utf-8')).forEach(r => {
+        if (r && r.id) currentSerial[r.id] = r.serialNumber;
+      });
+    } catch (e) {}
+    const result = [];
+    history.forEach(h => {
+      if (!h) return;
+      const own =
+        h.recordId && currentSerial[h.recordId] !== undefined
+          ? currentSerial[h.recordId]
+          : h.serialNumber;
+      if (
+        own === serialNumber ||
         h.newSerialNumber === serialNumber ||
         h.replaceSerial === serialNumber ||
         h.newDeviceSerial === serialNumber
-      );
+      ) {
+        result.push(own !== h.serialNumber ? { ...h, serialNumber: own } : h);
+      }
     });
+    return result;
   } catch (e) {
     return [];
   }
