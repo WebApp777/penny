@@ -319,6 +319,9 @@
       document.getElementById('recordSerial').value = d.serialNumber;
       document.getElementById('recordType').value = d.device;
       document.getElementById('recordLocation').value = d.location || '';
+      // «Где произошла поломка» — прежнее расположение устройства
+      const breakEl = document.getElementById('recordBrokenLocation');
+      if (breakEl) breakEl.value = d.location || '';
       const productSelect = document.getElementById('recordProduct');
       if (
         d.product &&
@@ -330,6 +333,12 @@
         productSelect.appendChild(o);
       }
       productSelect.value = d.product;
+    });
+    // Серийный номер изменили вручную — «Где произошла поломка» от прежнего
+    // устройства сбрасываем (заполнится при выборе из подсказок или при сохранении)
+    document.getElementById('recordSerial')?.addEventListener('input', () => {
+      const breakEl = document.getElementById('recordBrokenLocation');
+      if (breakEl) breakEl.value = '';
     });
     setupSuggestions('recordReplaceSerial', 'replaceSerialSuggestions', d => {
       document.getElementById('recordReplaceSerial').value = d.serialNumber;
@@ -1277,7 +1286,11 @@
           document.getElementById(id)?.classList.add('visible');
         });
         if (replaceTitle) replaceTitle.style.display = 'block';
-        if (locationInput) locationInput.setAttribute('readonly', 'readonly');
+        // Расположение — расположение самого устройства (редактируемое),
+        // «Где произошла поломка» — его прежнее расположение (заполняется само)
+        const breakEl = document.getElementById('recordBrokenLocation');
+        if (breakEl && !breakEl.value.trim() && locationInput)
+          breakEl.value = locationInput.value.trim();
       }
     });
   }
@@ -1561,6 +1574,26 @@
     return all.filter(x => x.serialNumber === serial);
   }
 
+  // Заявки по неисправности (и её продолжения) хранят:
+  //   breakLocation — «Где произошла поломка» (прежнее расположение устройства),
+  //   location      — «Расположение» (расположение самого устройства после заявки),
+  //   brokenLocation — то же, что location (для совместимости с прежней логикой).
+  // Старые заявки: location — прежнее расположение, brokenLocation — «куда отнесли».
+  const FAULT_STATUSES = ['malfunction', 'repair', 'replace', 'archive'];
+  const isFaultRecord = r => FAULT_STATUSES.includes(r.status);
+  const hasBreakLocation = r => r.breakLocation !== undefined;
+  // «Где произошла поломка»
+  const getBreakLocation = r =>
+    hasBreakLocation(r) ? r.breakLocation || '' : r.location || '';
+  // Расположение самого устройства по этой заявке
+  const getDeviceLocation = r =>
+    hasBreakLocation(r)
+      ? r.location || ''
+      : r.brokenLocation || r.location || '';
+  // Расположение до заявки (откуда устройство пришло)
+  const getOriginLocation = r =>
+    isFaultRecord(r) ? getBreakLocation(r) : r.location || '';
+
   // Расположение, которое устройству задаёт заявка:
   // Перемещение — новое расположение, Неисправность и её продолжения — brokenLocation
   function recordSetsLocation(r) {
@@ -1592,11 +1625,14 @@
           const before = events.filter(r => at(r) < at(rec));
           if (before.length) {
             restoreTo = recordSetsLocation(before[before.length - 1]);
+          } else if (isFaultRecord(rec) && hasBreakLocation(rec)) {
+            // Неисправность: прежнее расположение записано в самой заявке
+            restoreTo = rec.breakLocation || null;
           } else if (others.length) {
             // Заявок с расположением раньше нет — берём расположение
             // из самой ранней заявки устройства
             const first = [...others].sort((a, b) => at(a) - at(b))[0];
-            restoreTo = first.location || null;
+            restoreTo = getOriginLocation(first) || null;
           }
         }
       } catch (e) {
@@ -1785,6 +1821,7 @@
         }
 
         const deviceChanges = [];
+        let breakLoc = '';
         let hasError = false;
         if (st === 'move') {
           if (!sn) {
@@ -1866,10 +1903,20 @@
           }
 
           // Серийник гарантированно в базе (проверено выше).
-          if (brokenLoc) {
+          // «Где произошла поломка» — прежнее расположение устройства
+          // (берём актуальное с сервера, поле формы — запасной вариант)
+          breakLoc =
+            brokenLoc || (existingDevice && existingDevice.location) || '';
+          try {
+            const fresh = await getDeviceFresh(sn);
+            if (fresh && fresh.location !== undefined)
+              breakLoc = fresh.location || '';
+          } catch (e) {}
+          // Расположение — расположение самого устройства: применяем к нему
+          if (loc && loc !== breakLoc) {
             deviceChanges.push({
               serialNumber: sn,
-              fields: { location: brokenLoc },
+              fields: { location: loc },
             });
           }
           if (repSN && repLoc) {
@@ -1898,7 +1945,8 @@
           newSPRequisites: '',
           newLSIRequisites: '',
           malfunctionDate: mDate,
-          brokenLocation: brokenLoc,
+          breakLocation: st === 'malfunction' ? breakLoc : undefined,
+          brokenLocation: st === 'malfunction' ? loc : '',
           recoveryDate: recDate,
           replaceSerial: repSN,
           replaceProduct: repPr,
@@ -2262,10 +2310,16 @@
     sv('editSerialNumber', rec.serialNumber || '');
     sv('editProduct', rec.product || '');
     sv('editTechType', rec.techType || '');
-    sv('editLocation', rec.location || '');
+    sv(
+      'editLocation',
+      isFaultRecord(rec) ? getDeviceLocation(rec) : rec.location || ''
+    );
     sv('editNewLocation', rec.newLocation || '');
     sv('editDescription', rec.description || '');
-    sv('editBrokenLocation', rec.brokenLocation || '');
+    sv(
+      'editBrokenLocation',
+      isFaultRecord(rec) ? getBreakLocation(rec) : rec.brokenLocation || ''
+    );
     sv('editReplaceSerial', rec.replaceSerial || '');
     sv('editReplaceProduct', rec.replaceProduct || '');
     sv('editReplaceType', rec.replaceType || '');
@@ -2399,7 +2453,7 @@
         s === 'replace_done'
       ) {
         addDeviceRow(
-          'Куда отнесли',
+          'Где произошла поломка',
           document.getElementById('editBrokenLocation').value
         );
         addDeviceRow(
@@ -2738,9 +2792,17 @@
           ? newDeviceLSI || originalRec?.newLSIRequisites || ''
           : originalRec?.newLSIRequisites || '',
       malfunctionDate: originalRec?.malfunctionDate || '',
-      brokenLocation:
-        originalRec?.brokenLocation ||
-        document.getElementById('editBrokenLocation').value.trim(),
+      // Для заявок по неисправности: «Где произошла поломка» не меняется
+      // (старые заявки при сохранении приводятся к новому виду),
+      // brokenLocation — то же, что расположение устройства
+      breakLocation: FAULT_STATUSES.includes(finalStatus)
+        ? originalRec && hasBreakLocation(originalRec)
+          ? originalRec.breakLocation
+          : (originalRec && originalRec.location) || ''
+        : undefined,
+      brokenLocation: FAULT_STATUSES.includes(finalStatus)
+        ? document.getElementById('editLocation').value.trim()
+        : originalRec?.brokenLocation || '',
       recoveryDate: originalRec?.recoveryDate || '',
       fullRecoveryDate:
         s === 'repair_done' || s === 'replace_done'
@@ -2774,8 +2836,22 @@
 
     const deviceChanges = [];
 
+    // Изменили расположение у неисправности — переносим устройство
+    if (
+      s === 'malfunction' &&
+      sn &&
+      data.location &&
+      originalRec &&
+      data.location !== getDeviceLocation(originalRec)
+    ) {
+      deviceChanges.push({
+        serialNumber: sn,
+        fields: { location: data.location },
+      });
+    }
+
     if (s === 'repair' || s === 'replace') {
-      const brokenLoc = originalRec?.brokenLocation || '';
+      const brokenLoc = data.brokenLocation || '';
       const repLoc = originalRec?.replaceLocation || '';
       const repSN = originalRec?.replaceSerial || '';
       if (brokenLoc && sn) {
@@ -3052,6 +3128,25 @@
       }
     };
 
+    // Статус в виде цветной метки — как в таблице заявок
+    const completedOf = h =>
+      h.newCompleted !== undefined
+        ? h.newCompleted
+        : h.changes && h.changes.completed;
+    const statusBadgeHtml = (status, completed, suffix) => {
+      const key =
+        completed && (status === 'repair' || status === 'replace')
+          ? status + '_done'
+          : status || 'info';
+      const label =
+        key === 'repair_done'
+          ? 'Ремонт (выполнено)'
+          : key === 'replace_done'
+            ? 'Замена (выполнено)'
+            : STATUS_LABELS[key] || key || '—';
+      return `<span class="status-badge status-${escapeHtml(key)}">${escapeHtml(label)}${suffix ? ' ' + escapeHtml(suffix) : ''}</span>`;
+    };
+
     // Формирует строки деталей заявки — общие поля
     const buildRecordRows = h => {
       let rows = '';
@@ -3068,10 +3163,8 @@
       addRow('Пользователь', h.username);
       addRow('№ Заявки', h.requestNumber);
       addRow('Важность', IMPORTANCE_LABELS[h.importance] || h.importance);
-      addRow(
-        'Статус',
-        STATUS_LABELS[h.newStatus] || STATUS_LABELS[h.status] || h.status
-      );
+      if (h.newStatus || h.status)
+        rows += `<tr><th>Статус</th><td>${statusBadgeHtml(h.newStatus || h.status, completedOf(h))}</td></tr>`;
       const isCompleted =
         h.newCompleted !== undefined
           ? h.newCompleted
@@ -3087,7 +3180,10 @@
         'Дата обнаружения',
         h.malfunctionDate ? fmtDate(h.malfunctionDate) : ''
       );
-      addRow('Куда отнесли сломанное', h.brokenLocation);
+      addRow('Где произошла поломка', h.breakLocation);
+      // Старые события: «куда отнесли сломанное»
+      if (h.breakLocation === undefined)
+        addRow('Куда отнесли сломанное', h.brokenLocation);
       addRow(
         'Дата оперативного восстановления',
         h.recoveryDate ? fmtDate(h.recoveryDate) : ''
@@ -3134,6 +3230,7 @@
           });
 
         let title = '';
+        let titleHtml = null; // если задан — выводится вместо текста (метка статуса)
         let details = '';
         let kind = 'record';
         let iconName = 'clipboard';
@@ -3189,7 +3286,8 @@
           `;
         } else if (h.action === 'create_record') {
           const statusLabel = STATUS_LABELS[h.status] || h.status || '—';
-          title = `Создана: ${statusLabel}`;
+          title = statusLabel;
+          titleHtml = statusBadgeHtml(h.status, completedOf(h));
           kind = 'record';
           iconName = 'clipboard';
           details =
@@ -3199,21 +3297,33 @@
           const oldLabel = STATUS_LABELS[h.oldStatus] || h.oldStatus || '—';
           const newLabel = STATUS_LABELS[h.newStatus] || h.newStatus || '—';
           if (h.statusChanged) {
-            title = `${oldLabel} → ${newLabel}`;
+            // Новое событие с новым статусом (прежний статус остаётся
+            // в предыдущем событии истории)
+            title = newLabel;
+            titleHtml = statusBadgeHtml(h.newStatus, completedOf(h));
             kind = 'status';
             iconName = 'refresh';
           } else if (h.completedChanged && h.newCompleted) {
             title = `${newLabel} (выполнено)`;
+            titleHtml = statusBadgeHtml(
+              h.newStatus,
+              true,
+              h.newStatus === 'repair' || h.newStatus === 'replace'
+                ? ''
+                : '(выполнено)'
+            );
             kind = 'done';
             iconName = 'check-circle';
           } else {
             title = `Изменение: ${newLabel}`;
+            titleHtml =
+              'Изменение: ' + statusBadgeHtml(h.newStatus, completedOf(h));
             kind = 'edit';
             iconName = 'pencil';
           }
           details =
             `<tr><th>Действие</th><td>Изменение заявки</td></tr>` +
-            `<tr><th>Старый статус</th><td>${oldLabel}</td></tr>` +
+            `<tr><th>Старый статус</th><td>${statusBadgeHtml(h.oldStatus, h.oldCompleted)}</td></tr>` +
             buildRecordRows(h);
         } else {
           title = h.action || 'Событие';
@@ -3224,7 +3334,7 @@
           `;
         }
 
-        html += `<div class="timeline-item tl-${kind}" style="margin-bottom:${i < historyEvents.length - 1 ? '1.5rem' : '0'};"><span class="tl-marker">${ICON(iconName)}</span><button class="timeline-btn" onclick="toggleTimelineDetails(this, '${h.id}')"><span class="tl-status">${escapeHtml(title)}</span><span class="tl-date">${dt}</span></button><div class="timeline-details" id="details_${h.id}"><table>${details}</table></div></div>`;
+        html += `<div class="timeline-item tl-${kind}" style="margin-bottom:${i < historyEvents.length - 1 ? '1.5rem' : '0'};"><span class="tl-marker">${ICON(iconName)}</span><button class="timeline-btn" onclick="toggleTimelineDetails(this, '${h.id}')"><span class="tl-status">${titleHtml !== null ? titleHtml : escapeHtml(title)}</span><span class="tl-date">${dt}</span></button><div class="timeline-details" id="details_${h.id}"><table>${details}</table></div></div>`;
       });
       html += '</div>';
       timelineCol.innerHTML = html;

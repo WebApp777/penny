@@ -2213,3 +2213,12 @@ tbody tr.row-selected {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Метка статуса на раскрытом (активном) событии истории: тёмная/светлая
+   подложка, чтобы текст метки читался на фоне акцентного цвета */
+.timeline-btn.active .status-badge {
+  background: #1a1a2e;
+}
+[data-theme='light'] .timeline-btn.active .status-badge {
+  background: #ffffff;
+}
