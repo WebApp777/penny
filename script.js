@@ -1601,40 +1601,80 @@
     return r.brokenLocation || '';
   }
 
+  const recTime = r => new Date(r.createdAt).getTime();
+
+  // Какое расположение вернуть устройству, когда заявка rec перестаёт на него
+  // действовать (заявку удалили или у неё сменили серийный номер).
+  // Считается по полному списку заявок устройства. null — менять не нужно.
+  // useOwnOrigin: если других заявок нет, вернуть расположение, записанное в
+  // самой заявке (для смены серийного номера; при удалении не используется)
+  async function computeRestoreLocation(rec, useOwnOrigin) {
+    if (!rec || !rec.serialNumber || !recordSetsLocation(rec)) return null;
+    const others = (await fetchAllRecordsBySerial(rec.serialNumber)).filter(
+      r => r.id !== rec.id
+    );
+    const events = others
+      .filter(r => recordSetsLocation(r))
+      .sort((a, b) => recTime(a) - recTime(b));
+    // Если есть более поздняя заявка, задающая расположение, — устройство
+    // уже находится там, откатывать нечего
+    if (events.some(r => recTime(r) > recTime(rec))) return null;
+    const before = events.filter(r => recTime(r) < recTime(rec));
+    if (before.length) return recordSetsLocation(before[before.length - 1]);
+    // Неисправность: прежнее расположение записано в самой заявке
+    if (isFaultRecord(rec) && hasBreakLocation(rec))
+      return rec.breakLocation || null;
+    if (others.length) {
+      // Заявок с расположением раньше нет — берём расположение
+      // из самой ранней заявки устройства
+      const first = [...others].sort((a, b) => recTime(a) - recTime(b))[0];
+      return getOriginLocation(first) || null;
+    }
+    if (useOwnOrigin) return getOriginLocation(rec) || null;
+    return null;
+  }
+
+  // Заявка rec переходит на другой серийный номер newSerial и задаёт ему
+  // расположение setsLoc. Возвращает:
+  //   apply — расположение, которое нужно записать новому устройству
+  //           (null — у него есть более поздняя заявка с расположением, не трогаем)
+  //   pre   — расположение нового устройства до этой заявки
+  async function computeLocationForNewSerial(
+    rec,
+    newSerial,
+    setsLoc,
+    freshDevice
+  ) {
+    const others = (await fetchAllRecordsBySerial(newSerial)).filter(
+      r => r.id !== rec.id
+    );
+    const events = others
+      .filter(r => recordSetsLocation(r))
+      .sort((a, b) => recTime(a) - recTime(b));
+    const hasLater = events.some(r => recTime(r) > recTime(rec));
+    let pre = freshDevice ? freshDevice.location || '' : '';
+    if (hasLater) {
+      const before = events.filter(r => recTime(r) < recTime(rec));
+      if (before.length) pre = recordSetsLocation(before[before.length - 1]);
+      else if (others.length)
+        pre =
+          getOriginLocation(
+            [...others].sort((a, b) => recTime(a) - recTime(b))[0]
+          ) || pre;
+    }
+    return { apply: hasLater ? null : setsLoc, pre };
+  }
+
   async function deleteRecord(id) {
     if (!confirm('Удалить?')) return;
     const rec = records.find(r => r.id === id);
-    const deletedLocation = rec ? recordSetsLocation(rec) : '';
 
     // Расположение пересчитываем по полному списку заявок устройства
     // (до удаления, пока сервер доступен для чтения)
     let restoreTo = null;
-    if (rec && rec.serialNumber && deletedLocation) {
+    if (rec) {
       try {
-        const others = (await fetchAllRecordsBySerial(rec.serialNumber)).filter(
-          r => r.id !== id
-        );
-        const at = r => new Date(r.createdAt).getTime();
-        const events = others
-          .filter(r => recordSetsLocation(r))
-          .sort((a, b) => at(a) - at(b));
-        // Если есть более поздняя заявка, задающая расположение, — устройство
-        // уже находится там, откатывать нечего
-        const hasLater = events.some(r => at(r) > at(rec));
-        if (!hasLater) {
-          const before = events.filter(r => at(r) < at(rec));
-          if (before.length) {
-            restoreTo = recordSetsLocation(before[before.length - 1]);
-          } else if (isFaultRecord(rec) && hasBreakLocation(rec)) {
-            // Неисправность: прежнее расположение записано в самой заявке
-            restoreTo = rec.breakLocation || null;
-          } else if (others.length) {
-            // Заявок с расположением раньше нет — берём расположение
-            // из самой ранней заявки устройства
-            const first = [...others].sort((a, b) => at(a) - at(b))[0];
-            restoreTo = getOriginLocation(first) || null;
-          }
-        }
+        restoreTo = await computeRestoreLocation(rec);
       } catch (e) {
         showToast('Расположение устройства не пересчитано', 'error');
       }
@@ -2845,6 +2885,107 @@
 
     const deviceChanges = [];
 
+    // Сменили серийный номер заявки — пересчитываем расположение обоих устройств:
+    // старому возвращаем прежнее расположение, новому задаём расположение заявки
+    // (если у него нет более поздней заявки с расположением)
+    const newSetsLoc =
+      data.status === 'move'
+        ? data.newLocation
+        : FAULT_STATUSES.includes(data.status)
+          ? data.brokenLocation
+          : '';
+    if (
+      originalRec &&
+      originalRec.serialNumber &&
+      sn &&
+      sn !== originalRec.serialNumber &&
+      (recordSetsLocation(originalRec) || newSetsLoc)
+    ) {
+      try {
+        const restoreOld = await computeRestoreLocation(originalRec, true);
+        if (restoreOld) {
+          deviceChanges.push({
+            serialNumber: originalRec.serialNumber,
+            fields: { location: restoreOld },
+          });
+        }
+        if (newSetsLoc) {
+          const freshNew = await getDeviceFresh(sn);
+          const calc = await computeLocationForNewSerial(
+            originalRec,
+            sn,
+            newSetsLoc,
+            freshNew
+          );
+          if (!freshNew) {
+            // Чужое устройство, которого ещё нет в базе — как при добавлении
+            // заявки «Перемещение»: создаём устройство без изделия
+            if (data.status === 'move') {
+              deviceChanges.push({
+                create: {
+                  product: '',
+                  device: data.techType,
+                  serialNumber: sn,
+                  supplyBasis: '',
+                  spRequisites: '',
+                  lsiRequisites: '',
+                  location: newSetsLoc,
+                  specs: '',
+                  notes: '',
+                  warranty: '',
+                },
+              });
+            }
+          } else if (calc.apply && calc.apply !== (freshNew.location || '')) {
+            deviceChanges.push({
+              serialNumber: sn,
+              fields: { location: calc.apply },
+            });
+          }
+          // «Где произошла поломка» — расположение нового устройства до заявки
+          if (FAULT_STATUSES.includes(data.status))
+            data.breakLocation = calc.pre;
+        }
+      } catch (e) {
+        alert(
+          'Не удалось пересчитать расположение устройств. Заявка не сохранена.'
+        );
+        return;
+      }
+    }
+
+    // Изменили «Новое расположение» у перемещения (серийный номер тот же) —
+    // переносим устройство, если у него нет более поздней заявки с расположением
+    if (
+      originalRec &&
+      originalRec.status === 'move' &&
+      s === 'move' &&
+      sn &&
+      sn === originalRec.serialNumber &&
+      data.newLocation &&
+      data.newLocation !== (originalRec.newLocation || '')
+    ) {
+      try {
+        const others = (await fetchAllRecordsBySerial(sn)).filter(
+          r => r.id !== originalRec.id
+        );
+        const hasLater = others.some(
+          r => recordSetsLocation(r) && recTime(r) > recTime(originalRec)
+        );
+        if (!hasLater) {
+          deviceChanges.push({
+            serialNumber: sn,
+            fields: { location: data.newLocation },
+          });
+        }
+      } catch (e) {
+        alert(
+          'Не удалось обновить расположение устройства. Заявка не сохранена.'
+        );
+        return;
+      }
+    }
+
     // Изменили расположение у неисправности — переносим устройство
     if (
       s === 'malfunction' &&
@@ -2931,7 +3072,10 @@
     showToast('Изменения сохранены');
     closeEditModal();
     await loadRecordsPage(1, true);
+    // Если менялись устройства (расположение, реквизиты, новое устройство) —
+    // обновляем таблицу «Вся техника» сразу, без перезагрузки страницы
     if (
+      deviceChanges.length > 0 ||
       s === 'repair' ||
       s === 'replace' ||
       s === 'repair_done' ||
