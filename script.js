@@ -2256,6 +2256,11 @@
       if (el) el.value = v || '';
     };
 
+    // Сбрасываем подсветку ошибок от прошлых попыток сохранения
+    document
+      .querySelectorAll('#editRecordForm .error')
+      .forEach(el => el.classList.remove('error'));
+
     const statusSelect = document.getElementById('editStatus');
     let options = [];
     if (rec.status === 'malfunction') {
@@ -2716,7 +2721,11 @@
         ? true
         : originalRec?.completed || false;
 
-    if ((s === 'replace' || s === 'repair_done') && !defectAct) {
+    document.getElementById('editDefectAct')?.classList.remove('error');
+    if (
+      (s === 'repair' || s === 'replace' || s === 'repair_done') &&
+      !defectAct
+    ) {
       document.getElementById('editDefectAct').classList.add('error');
       alert('Заполните дефектовочную ведомость');
       return;
@@ -3173,17 +3182,32 @@
       addRow('Серийный номер', h.serialNumber);
       addRow('Изделие', h.product);
       addRow('Тип техники', h.techType);
-      addRow('Расположение', h.location);
+      // Заявки по неисправности: «Расположение» (устройства) и «Где произошла поломка».
+      // События, записанные в прежнем виде, показываем по новой схеме:
+      // прежнее расположение — это «где произошла поломка», а то, куда
+      // отнесли сломанное, — «расположение».
+      let evLocation = h.location;
+      let evBreak;
+      if (FAULT_STATUSES.includes(h.newStatus || h.status)) {
+        const snapBreak =
+          h.breakLocation !== undefined
+            ? h.breakLocation
+            : h.changes && h.changes.breakLocation;
+        if (snapBreak !== undefined) {
+          evBreak = snapBreak;
+        } else {
+          evBreak = h.location;
+          evLocation = h.brokenLocation || h.location;
+        }
+      }
+      addRow('Расположение', evLocation);
       addRow('Новое расположение', h.newLocation);
 
       addRow(
         'Дата обнаружения',
         h.malfunctionDate ? fmtDate(h.malfunctionDate) : ''
       );
-      addRow('Где произошла поломка', h.breakLocation);
-      // Старые события: «куда отнесли сломанное»
-      if (h.breakLocation === undefined)
-        addRow('Куда отнесли сломанное', h.brokenLocation);
+      addRow('Где произошла поломка', evBreak);
       addRow(
         'Дата оперативного восстановления',
         h.recoveryDate ? fmtDate(h.recoveryDate) : ''
