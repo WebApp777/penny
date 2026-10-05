@@ -3260,6 +3260,59 @@
 
     const timelineCol = document.getElementById('deviceTimelineColumn');
 
+    // Правки заявки без смены статуса (расположение, описание и т.д.) не
+    // создают отдельного события, а отражаются в событии, к которому относятся
+    // (последнее событие этой заявки на момент правки). Так значения в истории
+    // всегда актуальны, а прежние этапы (например, «Неисправность» до перевода
+    // в «Ремонт») сохраняют свои данные.
+    const RECORD_EVENT_FIELDS = [
+      'requestNumber',
+      'importance',
+      'serialNumber',
+      'newSerialNumber',
+      'replaceSerial',
+      'newDeviceSerial',
+      'newDeviceType',
+      'product',
+      'techType',
+      'location',
+      'newLocation',
+      'description',
+      'malfunctionDate',
+      'brokenLocation',
+      'breakLocation',
+      'recoveryDate',
+      'fullRecoveryDate',
+      'replaceProduct',
+      'replaceType',
+      'replaceLocation',
+      'defectAct',
+      'newSPRequisites',
+      'newLSIRequisites',
+    ];
+    const lastStageEvent = {};
+    [...historyEvents]
+      .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+      .forEach(h => {
+        if (!h.recordId) return;
+        if (
+          h.action === 'update_record' &&
+          !h.statusChanged &&
+          !h.completedChanged
+        ) {
+          const target = lastStageEvent[h.recordId];
+          if (target)
+            RECORD_EVENT_FIELDS.forEach(f => {
+              if (h[f] !== undefined) target[f] = h[f];
+            });
+        } else if (
+          h.action === 'create_record' ||
+          h.action === 'update_record'
+        ) {
+          lastStageEvent[h.recordId] = h;
+        }
+      });
+
     // Не показываем update_record, если статус и completed не менялись
     historyEvents = historyEvents.filter(h => {
       if (h.action === 'update_record') {
