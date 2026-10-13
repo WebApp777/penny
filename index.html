@@ -288,7 +288,7 @@
         <div class="panel-accent"></div>
         <div class="panel-header">
           <div class="logo">
-            <img src="logo.png" alt="Копейка" class="logo-img" />
+            <img src="image/logo.png" alt="Копейка" class="logo-img" />
             <span>Копейка</span>
           </div>
           <button
@@ -360,7 +360,7 @@
 
       <main class="main-content">
         <div class="page-content fill-page active" id="homePage">
-          <div class="content-card">
+          <div class="content-card content-card--top">
             <span class="badge"
               ><svg class="icon" aria-hidden="true"><use href="#i-zap" /></svg>
               Система учета</span
@@ -426,6 +426,8 @@
             <div class="filter-summary" id="recordsFilterSummary">
               <div class="filter-chips" id="recordsFilterChips"></div>
             </div>
+          </div>
+          <div class="content-card content-card--table">
             <div class="table-container">
               <table id="recordsTable">
                 <thead>
@@ -454,7 +456,7 @@
         </div>
 
         <div class="page-content fill-page" id="allDevicesPage">
-          <div class="content-card">
+          <div class="content-card content-card--top">
             <span class="badge"
               ><svg class="icon" aria-hidden="true">
                 <use href="#i-settings" />
@@ -550,6 +552,8 @@
             <div class="filter-summary" id="devicesFilterSummary">
               <div class="filter-chips" id="devicesFilterChips"></div>
             </div>
+          </div>
+          <div class="content-card content-card--table">
             <div class="table-container">
               <table id="devicesTable">
                 <thead>
@@ -585,7 +589,7 @@
         </div>
 
         <div class="page-content fill-page" id="contractsPage">
-          <div class="content-card">
+          <div class="content-card content-card--top">
             <span class="badge"
               ><svg class="icon" aria-hidden="true">
                 <use href="#i-file" />
@@ -600,6 +604,8 @@
                 Добавить контракт
               </button>
             </div>
+          </div>
+          <div class="content-card content-card--table">
             <div class="table-container">
               <table id="contractsTable">
                 <thead>
@@ -628,7 +634,7 @@
         </div>
 
         <div class="page-content" id="statisticsPage">
-          <div class="content-card">
+          <div class="content-card statistics-card">
             <span class="badge"
               ><svg class="icon" aria-hidden="true">
                 <use href="#i-bar-chart" />
@@ -694,14 +700,16 @@
               </div>
             </div>
           </div>
-          <div class="content-card">
-            <h2>
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-bar-chart" />
-              </svg>
-              Статистика по изделиям
-            </h2>
-            <div class="table-container">
+
+          <!-- Плитка: Статистика по изделиям -->
+          <div class="content-card statistics-tile">
+          <h2 class="stats-section">
+            <svg class="icon" aria-hidden="true">
+              <use href="#i-bar-chart" />
+            </svg>
+            Статистика по изделиям
+          </h2>
+          <div class="table-container">
               <table id="statsTable">
                 <thead>
                   <tr>
@@ -721,14 +729,16 @@
               </table>
             </div>
           </div>
-          <div class="content-card">
-            <h2>
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-trending-up" />
-              </svg>
-              Статистика по статусам
-            </h2>
-            <div class="table-container">
+
+          <!-- Плитка: Статистика по статусам -->
+          <div class="content-card statistics-tile">
+          <h2 class="stats-section">
+            <svg class="icon" aria-hidden="true">
+              <use href="#i-trending-up" />
+            </svg>
+            Статистика по статусам
+          </h2>
+          <div class="table-container">
               <table id="statusStatsTable">
                 <thead>
                   <tr>
@@ -746,12 +756,14 @@
               </table>
             </div>
           </div>
-          <div class="content-card">
-            <h2>
-              <svg class="icon" aria-hidden="true"><use href="#i-users" /></svg>
-              Статистика по пользователям
-            </h2>
-            <div class="table-container">
+
+          <!-- Плитка: Статистика по пользователям -->
+          <div class="content-card statistics-tile">
+          <h2 class="stats-section">
+            <svg class="icon" aria-hidden="true"><use href="#i-users" /></svg>
+            Статистика по пользователям
+          </h2>
+          <div class="table-container">
               <table id="userStatsTable">
                 <thead>
                   <tr>
@@ -773,14 +785,16 @@
               </table>
             </div>
           </div>
-          <div class="content-card">
-            <h2>
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-alert-triangle" />
-              </svg>
-              Контроль сроков
-            </h2>
-            <div class="table-container">
+
+          <!-- Плитка: Контроль сроков -->
+          <div class="content-card statistics-tile">
+          <h2 class="stats-section">
+            <svg class="icon" aria-hidden="true">
+              <use href="#i-alert-triangle" />
+            </svg>
+            Контроль сроков
+          </h2>
+          <div class="table-container">
               <table id="warrantyTable">
                 <thead>
                   <tr>

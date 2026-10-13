@@ -225,5 +225,19 @@
     },
     "id": "hist_1791267755221_vg4ksa",
     "timestamp": "2026-10-06T06:22:35.221Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "KY-2023-011",
+    "product": "аауцаакуеаулросморуцорцу",
+    "device": "Коммутатор",
+    "id": "hist_1791924262845_vj9gsy",
+    "timestamp": "2026-10-13T20:44:22.846Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "KY-2023-011",
+    "id": "hist_1791924274899_rl1til",
+    "timestamp": "2026-10-13T20:44:34.900Z"
   }
 ]

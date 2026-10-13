@@ -732,6 +732,14 @@
     return d.innerHTML;
   }
 
+  // Плавная прокрутка окна к началу выбранного раздела (сайдбар закреплён).
+  // scrollIntoView сам находит скролл-контейнер, поэтому не зависит от scrollY.
+  function scrollMainToTop() {
+    const activePage = document.querySelector('.page-content.active');
+    if (!activePage) return;
+    activePage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function renderNavMenu() {
     navMenu.innerHTML = '';
     const visibleItems = navItems.filter(item => {
@@ -787,6 +795,7 @@
             currentUserRole === 'admin' ? 'admin_guide' : 'user_guide'
           );
         } else if (item.isCustom) renderCustomSection(item);
+        scrollMainToTop();
       });
       if (
         !item.isDefault &&
@@ -833,6 +842,7 @@
         .querySelectorAll('.page-content')
         .forEach(p => p.classList.remove('active'));
       document.getElementById('homePage').classList.add('active');
+      scrollMainToTop();
     }
   }
 
@@ -1059,6 +1069,7 @@
     activeNavId = section.id;
     renderNavMenu();
     renderCustomSection(section);
+    scrollMainToTop();
   }
   function initCreateSectionModal() {
     document
@@ -1142,7 +1153,7 @@
     let th = '';
     tc.forEach(c => (th += `<th>${c.label}</th>`));
     th += '<th>Действ.</th>';
-    div.innerHTML = `<div class="content-card"><span class="badge">${ICON('clipboard')} ${escapeHtml(section.createdBy)}</span><h1>${escapeHtml(section.label)}</h1>${flds.length ? `<form class="record-form custom-record-form">${fh}<button type="submit" class="submit-btn">Добавить</button></form>` : ''}${tc.length ? `<h2>Таблица</h2>${flts.length ? `<div class="filter-bar custom-filter-bar">${flh}</div>` : ''}<div class="table-container"><table><thead><tr>${th}</tr></thead><tbody class="custom-table-body" id="tbody_${section.id}"><tr><td colspan="${tc.length + 1}" class="no-records">Нет записей</td></tr></tbody></table></div>` : ''}</div>`;
+    div.innerHTML = `<div class="content-card content-card--top"><span class="badge">${ICON('clipboard')} ${escapeHtml(section.createdBy)}</span><h1>${escapeHtml(section.label)}</h1>${flds.length ? `<form class="record-form custom-record-form">${fh}<button type="submit" class="submit-btn">Добавить</button></form>` : ''}${tc.length ? `<h2>Таблица</h2>${flts.length ? `<div class="filter-bar custom-filter-bar">${flh}</div>` : ''}` : ''}</div>${tc.length ? `<div class="content-card content-card--table"><div class="table-container"><table><thead><tr>${th}</tr></thead><tbody class="custom-table-body" id="tbody_${section.id}"><tr><td colspan="${tc.length + 1}" class="no-records">Нет записей</td></tr></tbody></table></div></div>` : ''}`;
     document.querySelector('.main-content').appendChild(div);
     const form = div.querySelector('.custom-record-form');
     if (form)
@@ -1251,6 +1262,7 @@
       }
     });
     tb.appendChild(tr);
+    attachCellTitles(tr);
   }
 
   function setupStatusChange() {
@@ -1322,6 +1334,22 @@
     return d;
   }
 
+  // Текстовая ячейка таблицы: ужимаем в одну строку с многоточием (.td-ellipsis)
+  // и добавляем title с полным текстом — подсказка при наведении, как в «Характеристиках».
+  function attachCellTitles(tb) {
+    if (!tb) return;
+    tb.querySelectorAll('td').forEach(td => {
+      if (
+        td.classList.contains('no-records') ||
+        td.querySelector('.action-buttons, button, span, select, input, br')
+      )
+        return;
+      td.classList.add('td-ellipsis');
+      const t = (td.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t && t !== '-') td.setAttribute('title', t);
+    });
+  }
+
   function renderRecordsTable() {
     const tb = document.getElementById('recordsTableBody');
     if (!tb) return;
@@ -1332,6 +1360,7 @@
       return;
     }
     records.forEach(r => renderRecordRow(r, tb));
+    attachCellTitles(tb);
     if (!recordsAllLoaded) {
       const tr = document.createElement('tr');
       tr.id = 'recordsLoader';
@@ -1401,6 +1430,7 @@
     const loader = document.getElementById('recordsLoader');
     if (loader) loader.remove();
     newRecords.forEach(r => renderRecordRow(r, tb));
+    attachCellTitles(tb);
     if (!recordsAllLoaded) {
       const tr = document.createElement('tr');
       tr.id = 'recordsLoader';
@@ -2266,6 +2296,7 @@
       }
       tb.appendChild(tr);
     });
+    attachCellTitles(tb);
   }
 
   function openAddContractModal() {
@@ -4091,6 +4122,7 @@
       decorateDeviceRow(tr, d);
       tb.appendChild(tr);
     });
+    attachCellTitles(tb);
     if (!devicesAllLoaded) {
       const tr = document.createElement('tr');
       tr.id = 'devicesLoader';
@@ -4119,6 +4151,7 @@
       decorateDeviceRow(tr, d);
       tb.appendChild(tr);
     });
+    attachCellTitles(tb);
     if (!devicesAllLoaded) {
       const colSpan = isAdmin ? 12 : 11;
       const tr = document.createElement('tr');
@@ -4444,6 +4477,7 @@
           wtb.appendChild(tr);
         });
     }
+    [stb, sstb, ustb, wtb].forEach(t => t && attachCellTitles(t));
   }
 
   const instructionsContent = {
@@ -4498,11 +4532,11 @@
   });
 
   function setupInfiniteScroll(containerId, loadMoreFn) {
-    const container = document
-      .getElementById(containerId)
-      ?.closest('.table-container');
-    if (!container) return;
-    container.addEventListener('scroll', function () {
+    // Скроллится только tbody (шапка таблицы вынесена за скролл-область)
+    const table = document.getElementById(containerId);
+    const scrollEl = table?.querySelector('tbody');
+    if (!scrollEl) return;
+    scrollEl.addEventListener('scroll', function () {
       if (this.scrollTop + this.clientHeight >= this.scrollHeight - 200) {
         loadMoreFn();
       }
