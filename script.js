@@ -2806,7 +2806,9 @@
         return;
       }
 
-      const newDev = devices.find(d => d.serialNumber === newDeviceSerial);
+      // Ищем и среди загруженных, и на сервере: в браузере загружена только
+      // часть устройств (страница с учётом фильтров)
+      const newDev = await findDeviceBySerial(newDeviceSerial);
       if (!newDev) {
         document.getElementById('editNewDeviceSerial').classList.add('error');
         alert(
