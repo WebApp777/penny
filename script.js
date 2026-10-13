@@ -8,6 +8,7 @@
     devices: '/penny/devices',
     history: '/penny/history',
     backup: '/penny/backup',
+    contracts: '/penny/contracts',
   };
 
   const STATUS_LABELS = {
@@ -41,6 +42,7 @@
   let navItems = [],
     records = [],
     devices = [],
+    contracts = [],
     currentUser = null,
     currentUserRole = null,
     users = {};
@@ -121,6 +123,11 @@
     }
     await loadRecordsPage(1, true);
     await loadDevicesPage(1, true);
+    try {
+      contracts = await apiGet(API.contracts);
+    } catch (e) {
+      contracts = [];
+    }
   }
 
   async function loadRecordsPage(page, reset = false) {
@@ -573,6 +580,7 @@
     initImportButtons();
     initAddRecordModal();
     initAddDeviceModal();
+    initContractModals();
     initDeviceInfoModal();
     initFilterSummary();
     initDevicesSelection();
@@ -767,6 +775,9 @@
         else if (item.id === 'all_devices') {
           document.getElementById('allDevicesPage').classList.add('active');
           renderDevicesTable();
+        } else if (item.id === 'contracts') {
+          document.getElementById('contractsPage').classList.add('active');
+          renderContractsTable();
         } else if (item.id === 'statistics') {
           document.getElementById('statisticsPage').classList.add('active');
           loadStatistics();
@@ -2086,7 +2097,9 @@
           sb = document.getElementById('deviceSupplyBasis').value.trim(),
           sp = document.getElementById('deviceSPRequisites').value.trim(),
           lsi = document.getElementById('deviceLSIRequisites').value.trim(),
-          w = document.getElementById('deviceWarranty')?.value || '';
+          w = document.getElementById('deviceWarranty')?.value || '',
+          contractId =
+            document.getElementById('deviceSupplyContract')?.value || '';
         if (!p || !d || !s || !sb || !sp || !lsi) {
           alert('Заполните обязательные поля');
           return;
@@ -2097,6 +2110,7 @@
             device: d,
             serialNumber: s,
             supplyBasis: sb,
+            contractId: contractId,
             spRequisites: sp,
             lsiRequisites: lsi,
             location: document.getElementById('deviceLocation').value.trim(),
@@ -2117,6 +2131,7 @@
             'deviceSpecs',
             'deviceNotes',
             'deviceWarranty',
+            'deviceSupplyContract',
           ].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = '';
@@ -2131,6 +2146,304 @@
   }
   function closeAddDeviceModal() {
     document.getElementById('addDeviceModalOverlay').classList.remove('active');
+  }
+
+  // ===== КОНТРАКТЫ =====
+  let editingContractId = null;
+  function fmtDate(v) {
+    if (!v) return '';
+    // ISO-дата без времени (YYYY-MM-DD) парсится как UTC и может «уехать» на день
+    const m = /^(\d{4})-(\d{2})-(\d{2}).*/.exec(String(v));
+    if (m) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(+m[3])}.${pad(+m[2])}.${m[1]}`;
+    }
+    try {
+      return new Date(v).toLocaleDateString('ru-RU');
+    } catch (e) {
+      return String(v);
+    }
+  }
+  function getContractById(id) {
+    return contracts.find(c => c.id === id) || null;
+  }
+  // Краткое название контракта для отображения (по id)
+  function contractDisplayName(id) {
+    const c = getContractById(id);
+    if (!c) return id ? id : '';
+    return `${c.contractNumber ? c.contractNumber + ' · ' : ''}${c.shortName || ''}`.replace(/^· /, '');
+  }
+  // Дата окончания гарантии по контракту: акт (п.8) + срок гарантии (п.7).
+  // Возвращает ISO-дату (YYYY-MM-DD) или '' если данных недостаточно.
+  function contractWarrantyEnd(c) {
+    if (!c || !c.actDate || !c.warrantyMonths) return '';
+    const months = parseInt(c.warrantyMonths, 10);
+    if (isNaN(months) || months <= 0) return '';
+    const parts = c.actDate.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return '';
+    const [y, m, d] = parts;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+    // Чистая арифметика месяцев: дата акта + N месяцев
+    const total = y * 12 + (m - 1) + months;
+    const ny = Math.floor(total / 12);
+    const nm = (total % 12) + 1;
+    const daysInMonth = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+    const nd = Math.min(d, daysInMonth);
+    const pad = n => String(n).padStart(2, '0');
+    return `${ny}-${pad(nm)}-${pad(nd)}`;
+  }
+
+  // Наполняет селекты контрактов: форма устройства (добавление/редактирование)
+  // и «Контракт на СО» в форме заявки
+  function populateContractSelects() {
+    ['deviceSupplyContract', 'editDeviceSupplyContract'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const prev = el.value;
+      el.innerHTML = '<option value="">— Без контракта —</option>';
+      contracts.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.contractNumber ? c.contractNumber + ' · ' : ''}${c.shortName || ''}`.replace(/^· /, '');
+        el.appendChild(opt);
+      });
+      el.value = prev;
+    });
+    const repairSel = document.getElementById('editRepairContract');
+    if (repairSel) {
+      const prev = repairSel.value;
+      repairSel.innerHTML = '<option value="">— Не выбран —</option>';
+      contracts.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.contractNumber ? c.contractNumber + ' · ' : ''}${c.shortName || ''}`.replace(/^· /, '');
+        repairSel.appendChild(opt);
+      });
+      repairSel.value = prev;
+    }
+  }
+  // При выборе контракта поставки заполняем «Основание поставки» и «Гарантия до»
+  function bindContractPick(selectId, basisId, warrantyId) {
+    const sel = document.getElementById(selectId);
+    if (!sel || sel.dataset.contractPickBound) return;
+    sel.dataset.contractPickBound = '1';
+    sel.addEventListener('change', () => {
+      const c = getContractById(sel.value);
+      const basis = document.getElementById(basisId);
+      if (basis) {
+        basis.value = c
+          ? `${c.contractNumber ? '№' + c.contractNumber + ' — ' : ''}${c.shortName || ''}`.trim()
+          : '';
+      }
+      if (warrantyId) {
+        const w = document.getElementById(warrantyId);
+        if (w) w.value = c ? contractWarrantyEnd(c) : '';
+      }
+    });
+  }
+
+  function renderContractsTable() {
+    const tb = document.getElementById('contractsTableBody');
+    if (!tb) return;
+    tb.innerHTML = '';
+    if (!contracts.length) {
+      tb.innerHTML =
+        '<tr><td colspan="11" class="no-records">Нет контрактов</td></tr>';
+      return;
+    }
+    const isAdmin = currentUserRole === 'admin';
+    contracts.forEach((c, i) => {
+      const tr = document.createElement('tr');
+      const warrantyEnd = contractWarrantyEnd(c);
+      tr.innerHTML = `<td>${i + 1}</td><td>${fmtDate(c.signDate)}</td><td>${escapeHtml(c.contractNumber || '-')}</td><td>${escapeHtml(c.incomingRequisites || '-')}</td><td>${escapeHtml(c.workType || '-')}</td><td class="cell-ellipsis-150" title="${escapeHtml(c.products || '')}">${escapeHtml(c.products || '-')}</td><td>${escapeHtml(c.shortName || '-')}</td><td>${c.warrantyMonths ? c.warrantyMonths + ' мес.' : '-'}</td><td>${fmtDate(c.actDate) || '-'}</td><td>${warrantyEnd ? fmtDate(warrantyEnd) : '-'}</td>${isAdmin ? `<td><div class="action-buttons"><button class="edit-btn" title="Редактировать">${ICON('pencil')}</button><button class="delete-btn" title="Удалить">${ICON('trash')}</button></div></td>` : ''}`;
+      if (isAdmin) {
+        tr.querySelector('.edit-btn')?.addEventListener('click', () =>
+          openEditContractModal(c.id)
+        );
+        tr.querySelector('.delete-btn')?.addEventListener('click', () =>
+          deleteContract(c.id)
+        );
+      }
+      tb.appendChild(tr);
+    });
+  }
+
+  function openAddContractModal() {
+    document.getElementById('addContractForm').reset();
+    updateContractHint();
+    document
+      .getElementById('addContractModalOverlay')
+      .classList.add('active');
+  }
+  function closeAddContractModal() {
+    document
+      .getElementById('addContractModalOverlay')
+      .classList.remove('active');
+  }
+  function readContractForm(prefix) {
+    const val = id => (document.getElementById(prefix + id)?.value || '').trim();
+    return {
+      shortName: val('ShortName'),
+      signDate: document.getElementById(prefix + 'SignDate')?.value || '',
+      contractNumber: val('Number'),
+      incomingRequisites: val('IncomingRequisites'),
+      workType: document.getElementById(prefix + 'WorkType')?.value || '',
+      products: val('Products'),
+      warrantyMonths: Number(
+        document.getElementById(prefix + 'WarrantyMonths')?.value || 0
+      ),
+      actDate: document.getElementById(prefix + 'ActDate')?.value || '',
+    };
+  }
+  function updateContractHint(prefix = 'contract') {
+    const hint = document.getElementById(prefix + 'WarrantyHint');
+    if (!hint) return;
+    const months = Number(
+      document.getElementById(prefix + 'WarrantyMonths')?.value || 0
+    );
+    const actDate = document.getElementById(prefix + 'ActDate')?.value || '';
+    hint.textContent = '';
+    if (months > 0 && actDate) {
+      const end = contractWarrantyEnd({ actDate, warrantyMonths: months });
+      hint.innerHTML = `Гарантия по контракту начнётся с даты акта и будет действовать до <strong>${fmtDate(end)}</strong> (+${months} мес.).`;
+    }
+  }
+  async function saveAddContract(e) {
+    e.preventDefault();
+    const d = readContractForm('contract');
+    if (!d.shortName || !d.contractNumber || !d.signDate) {
+      alert('Заполните обязательные поля');
+      return;
+    }
+    d.createdBy = currentUser;
+    try {
+      await apiPost(API.contracts, d);
+      contracts = await apiGet(API.contracts);
+      renderContractsTable();
+      populateContractSelects();
+      showToast('Контракт добавлен');
+      closeAddContractModal();
+    } catch (err) {
+      alert('Ошибка сохранения контракта');
+    }
+  }
+  function openEditContractModal(id) {
+    const c = contracts.find(x => x.id === id);
+    if (!c) return;
+    editingContractId = id;
+    const sv = (elId, v) => {
+      const el = document.getElementById(elId);
+      if (el) el.value = v || '';
+    };
+    sv('editContractShortName', c.shortName);
+    sv('editContractSignDate', c.signDate);
+    sv('editContractNumber', c.contractNumber);
+    sv('editContractIncomingRequisites', c.incomingRequisites);
+    sv('editContractWorkType', c.workType || 'Сервис');
+    sv('editContractProducts', c.products);
+    sv('editContractWarrantyMonths', c.warrantyMonths || '');
+    sv('editContractActDate', c.actDate);
+    updateContractHint('editContract');
+    document
+      .getElementById('editContractModalOverlay')
+      .classList.add('active');
+  }
+  function closeEditContractModal() {
+    document
+      .getElementById('editContractModalOverlay')
+      .classList.remove('active');
+    editingContractId = null;
+  }
+  async function saveEditContract(e) {
+    e.preventDefault();
+    if (!editingContractId) return;
+    const d = readContractForm('editContract');
+    if (!d.shortName || !d.contractNumber || !d.signDate) {
+      alert('Заполните обязательные поля');
+      return;
+    }
+    d.id = editingContractId;
+    d.updatedBy = currentUser;
+    try {
+      await apiPut(API.contracts, d);
+      contracts = await apiGet(API.contracts);
+      renderContractsTable();
+      populateContractSelects();
+      showToast('Изменения сохранены');
+      closeEditContractModal();
+    } catch (err) {
+      alert('Ошибка сохранения контракта');
+    }
+  }
+  async function deleteContract(id) {
+    const c = contracts.find(x => x.id === id);
+    if (!c) return;
+    if (!confirm(`Удалить контракт "${c.shortName || c.contractNumber}"?`))
+      return;
+    try {
+      await apiDelete(API.contracts, { id });
+      contracts = await apiGet(API.contracts);
+      renderContractsTable();
+      populateContractSelects();
+      showToast('Контракт удалён');
+    } catch (e) {
+      alert('Ошибка удаления контракта');
+    }
+  }
+  function initContractModals() {
+    if (!window.__contractModalsBound) {
+      window.__contractModalsBound = true;
+      document
+        .getElementById('openAddContractModal')
+        ?.addEventListener('click', openAddContractModal);
+      document
+        .getElementById('closeAddContractModal')
+        ?.addEventListener('click', closeAddContractModal);
+      document
+        .getElementById('cancelAddContractBtn')
+        ?.addEventListener('click', closeAddContractModal);
+      document
+        .getElementById('addContractModalOverlay')
+        ?.addEventListener('click', function (e) {
+          if (e.target === this) closeAddContractModal();
+        });
+      document
+        .getElementById('addContractForm')
+        ?.addEventListener('submit', saveAddContract);
+      document
+        .getElementById('closeEditContractModal')
+        ?.addEventListener('click', closeEditContractModal);
+      document
+        .getElementById('cancelEditContractBtn')
+        ?.addEventListener('click', closeEditContractModal);
+      document
+        .getElementById('editContractModalOverlay')
+        ?.addEventListener('click', function (e) {
+          if (e.target === this) closeEditContractModal();
+        });
+      document
+        .getElementById('editContractForm')
+        ?.addEventListener('submit', saveEditContract);
+      ['contract', 'editContract'].forEach(prefix => {
+        const monthsEl = document.getElementById(prefix + 'WarrantyMonths');
+        const actEl = document.getElementById(prefix + 'ActDate');
+        if (monthsEl)
+          monthsEl.addEventListener('input', () => updateContractHint(prefix));
+        if (actEl)
+          actEl.addEventListener('change', () => updateContractHint(prefix));
+      });
+    }
+    bindContractPick(
+      'deviceSupplyContract',
+      'deviceSupplyBasis',
+      'deviceWarranty'
+    );
+    bindContractPick(
+      'editDeviceSupplyContract',
+      'editDeviceSupplyBasis',
+      'editDeviceWarranty'
+    );
+    populateContractSelects();
   }
 
   // ===== Сводка фильтров: счётчик «Найдено», метки активных фильтров,
@@ -2379,6 +2692,9 @@
     sv('editNewDeviceType', rec.newDeviceType || '');
     sv('editNewDeviceSP', rec.newSPRequisites || '');
     sv('editNewDeviceLSI', rec.newLSIRequisites || '');
+    const repairContractSelect = document.getElementById('editRepairContract');
+    if (repairContractSelect)
+      repairContractSelect.value = rec.repairContract || '';
 
     updateEditModalConditionalFields();
     document.getElementById('editModalOverlay').classList.add('active');
@@ -2402,6 +2718,7 @@
       'editReplaceLocationGroup',
       'editReplaceSPGroup',
       'editReplaceLSIGroup',
+      'editRepairContractGroup',
       'editDefectActGroup',
       'editMalfunctionDateGroup',
       'editRecoveryDateGroup',
@@ -2522,10 +2839,22 @@
 
     if (s === 'repair') {
       document.getElementById('editDefectActGroup').style.display = 'flex';
+      const rcGroup = document.getElementById('editRepairContractGroup');
+      if (rcGroup) {
+        rcGroup.style.display = 'flex';
+        const rcSel = document.getElementById('editRepairContract');
+        if (rcSel) rcSel.removeAttribute('disabled');
+      }
     }
 
     if (s === 'repair_done') {
       document.getElementById('editDefectActGroup').style.display = 'flex';
+      const rcGroup = document.getElementById('editRepairContractGroup');
+      if (rcGroup) {
+        rcGroup.style.display = 'flex';
+        const rcSel = document.getElementById('editRepairContract');
+        if (rcSel) rcSel.setAttribute('disabled', 'disabled');
+      }
       document.getElementById('editReplaceSPGroup').style.display = 'flex';
       document.getElementById('editReplaceLSIGroup').style.display = 'flex';
       document.getElementById('editReplaceLocationGroup').style.display =
@@ -2876,6 +3205,8 @@
           : originalRec?.replaceLocation ||
             document.getElementById('editReplaceLocation').value.trim(),
       defectAct: defectAct || originalRec?.defectAct || '',
+      repairContract:
+        document.getElementById('editRepairContract')?.value || '',
       completed: isCompleted,
       completedAt:
         s === 'archive' || s === 'repair_done' || s === 'replace_done'
@@ -3042,6 +3373,20 @@
       }
     }
 
+    // «Контракт на СО»: выбранный контракт меняет срок гарантии
+    // отремонтированного устройства (отсчёт — от даты акта контракта)
+    const repairContractId = data.repairContract;
+    if ((s === 'repair' || s === 'repair_done') && repairContractId && sn) {
+      const rc = getContractById(repairContractId);
+      const newWarranty = contractWarrantyEnd(rc);
+      if (newWarranty) {
+        deviceChanges.push({
+          serialNumber: sn,
+          fields: { warranty: newWarranty },
+        });
+      }
+    }
+
     if (s === 'replace_done') {
       const repSN = originalRec?.replaceSerial || '';
       const newRepLoc =
@@ -3133,6 +3478,8 @@
     sv('editDeviceName', dev.device);
     sv('editDeviceSerial', dev.serialNumber);
     sv('editDeviceSupplyBasis', dev.supplyBasis);
+    const contSel = document.getElementById('editDeviceSupplyContract');
+    if (contSel) contSel.value = dev.contractId || '';
     sv('editDeviceSPRequisites', dev.spRequisites);
     sv('editDeviceLSIRequisites', dev.lsiRequisites);
     sv('editDeviceLocation', dev.location);
@@ -3158,6 +3505,8 @@
       supplyBasis: document
         .getElementById('editDeviceSupplyBasis')
         .value.trim(),
+      contractId:
+        document.getElementById('editDeviceSupplyContract')?.value || '',
       spRequisites: document
         .getElementById('editDeviceSPRequisites')
         .value.trim(),
@@ -3258,7 +3607,7 @@
     }
 
     const dataCol = document.getElementById('deviceDataColumn');
-    dataCol.innerHTML = `<h3 style="margin-bottom:0.8rem;">${ICON('package')} ${escapeHtml(dev.device)}</h3><table><tr><th>Изделие</th><td>${escapeHtml(dev.product)}</td></tr><tr><th>Серийный номер</th><td>${escapeHtml(dev.serialNumber)}</td></tr><tr><th>Основание поставки</th><td>${escapeHtml(dev.supplyBasis || '-')}</td></tr><tr><th>Реквизиты СП</th><td>${escapeHtml(dev.spRequisites || '-')}</td></tr><tr><th>Реквизиты ЛСИ</th><td>${escapeHtml(dev.lsiRequisites || '-')}</td></tr><tr><th>Расположение</th><td>${escapeHtml(dev.location || '-')}</td></tr><tr><th>Характеристики</th><td>${escapeHtml(dev.specs || '-')}</td></tr><tr><th>Гарантия до</th><td>${dev.warranty ? new Date(dev.warranty).toLocaleDateString('ru-RU') : '-'}</td></tr><tr><th>Примечание</th><td>${escapeHtml(dev.notes || '-')}</td></tr><tr><th>Дата добавления</th><td>${new Date(dev.createdAt).toLocaleString('ru-RU')}</td></tr></table>`;
+    dataCol.innerHTML = `<h3 style="margin-bottom:0.8rem;">${ICON('package')} ${escapeHtml(dev.device)}</h3><table><tr><th>Изделие</th><td>${escapeHtml(dev.product)}</td></tr><tr><th>Серийный номер</th><td>${escapeHtml(dev.serialNumber)}</td></tr><tr><th>Основание поставки</th><td>${escapeHtml(dev.supplyBasis || '-')}</td></tr><tr><th>Контракт</th><td>${escapeHtml(contractDisplayName(dev.contractId) || '-')}</td></tr><tr><th>Реквизиты СП</th><td>${escapeHtml(dev.spRequisites || '-')}</td></tr><tr><th>Реквизиты ЛСИ</th><td>${escapeHtml(dev.lsiRequisites || '-')}</td></tr><tr><th>Расположение</th><td>${escapeHtml(dev.location || '-')}</td></tr><tr><th>Характеристики</th><td>${escapeHtml(dev.specs || '-')}</td></tr><tr><th>Гарантия до</th><td>${dev.warranty ? new Date(dev.warranty).toLocaleDateString('ru-RU') : '-'}</td></tr><tr><th>Примечание</th><td>${escapeHtml(dev.notes || '-')}</td></tr><tr><th>Дата добавления</th><td>${new Date(dev.createdAt).toLocaleString('ru-RU')}</td></tr></table>`;
 
     const timelineCol = document.getElementById('deviceTimelineColumn');
 
@@ -3289,6 +3638,7 @@
       'replaceType',
       'replaceLocation',
       'defectAct',
+      'repairContract',
       'newSPRequisites',
       'newLSIRequisites',
     ];
@@ -3416,6 +3766,8 @@
         h.fullRecoveryDate ? fmtDate(h.fullRecoveryDate) : ''
       );
       addRow('Дефектовочная ведомость', h.defectAct);
+      if (h.repairContract)
+        addRow('Контракт на СО', contractDisplayName(h.repairContract));
 
       addRow('Подменный Сер№', h.replaceSerial);
       addRow('Подменное изделие', h.replaceProduct);

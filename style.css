@@ -2222,3 +2222,20 @@ tbody tr.row-selected {
 [data-theme='light'] .timeline-btn.active .status-badge {
   background: #ffffff;
 }
+
+/* Подсказка о расчётной дате окончания гарантии в форме контракта */
+.contract-hint {
+  margin-top: -0.5rem !important;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  background: var(--suggest-bg, rgba(124, 92, 252, 0.1));
+  color: var(--text-secondary, #9a9ab3);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.contract-hint:empty {
+  display: none;
+}
+.contract-hint strong {
+  color: var(--accent, #7c5cfc);
+}

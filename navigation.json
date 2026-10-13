@@ -15,6 +15,13 @@
     "createdBy": "system"
   },
   {
+    "id": "contracts",
+    "label": "Контракты",
+    "icon": "file",
+    "isDefault": true,
+    "createdBy": "system"
+  },
+  {
     "id": "statistics",
     "label": "Статистика",
     "icon": "star",

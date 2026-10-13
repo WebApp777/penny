@@ -8,6 +8,7 @@ const NAV_FILE = path.join(__dirname, 'navigation.json');
 const RECORDS_FILE = path.join(__dirname, 'records.json');
 const DEVICES_FILE = path.join(__dirname, 'devices.json');
 const HISTORY_FILE = path.join(__dirname, 'history.json');
+const CONTRACTS_FILE = path.join(__dirname, 'contracts.json');
 
 const SECTIONS_DIR = path.join(__dirname, 'sections');
 if (!fs.existsSync(SECTIONS_DIR)) fs.mkdirSync(SECTIONS_DIR);
@@ -76,6 +77,8 @@ if (!fs.existsSync(DEVICES_FILE))
   fs.writeFileSync(DEVICES_FILE, JSON.stringify([], null, 2));
 if (!fs.existsSync(HISTORY_FILE))
   fs.writeFileSync(HISTORY_FILE, JSON.stringify([], null, 2));
+if (!fs.existsSync(CONTRACTS_FILE))
+  fs.writeFileSync(CONTRACTS_FILE, JSON.stringify([], null, 2));
 
 function addHistoryEntry(entry) {
   try {
@@ -135,6 +138,7 @@ function createBackup() {
     'devices.json',
     'navigation.json',
     'history.json',
+    'contracts.json',
   ];
   files.forEach(file => {
     const src = path.join(__dirname, file);
@@ -506,6 +510,7 @@ const server = http.createServer((req, res) => {
             replaceType: d.replaceType,
             replaceLocation: d.replaceLocation,
             defectAct: d.defectAct,
+            repairContract: d.repairContract,
             newSPRequisites: d.newSPRequisites,
             newLSIRequisites: d.newLSIRequisites,
             status: d.status,
@@ -565,6 +570,7 @@ const server = http.createServer((req, res) => {
               replaceType: records[idx].replaceType,
               replaceLocation: records[idx].replaceLocation,
               defectAct: records[idx].defectAct,
+              repairContract: records[idx].repairContract,
               newSPRequisites: records[idx].newSPRequisites,
               newLSIRequisites: records[idx].newLSIRequisites,
               oldStatus: oldStatus,
@@ -765,6 +771,98 @@ const server = http.createServer((req, res) => {
       const results = searchDevices(query.q);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(results));
+      return;
+    }
+  }
+
+  // === CONTRACTS ===
+  if (pathname === '/penny/contracts') {
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(fs.readFileSync(CONTRACTS_FILE, 'utf-8'));
+      return;
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', chunk => (body += chunk));
+      req.on('end', () => {
+        try {
+          const contracts = readJSON(CONTRACTS_FILE);
+          const d = JSON.parse(body);
+          d.id = 'ctr_' + Date.now();
+          d.createdAt = new Date().toISOString();
+          contracts.push(d);
+          writeJSON(CONTRACTS_FILE, contracts);
+          addHistoryEntry({
+            action: 'create_contract',
+            username: d.createdBy || '',
+            contractNumber: d.contractNumber,
+            contractId: d.id,
+          });
+          res.writeHead(200);
+          res.end(JSON.stringify({ success: true, contract: d }));
+        } catch (e) {
+          res.writeHead(400);
+          res.end(JSON.stringify({ error: 'Неверные данные' }));
+        }
+      });
+      return;
+    }
+    if (req.method === 'PUT') {
+      let body = '';
+      req.on('data', chunk => (body += chunk));
+      req.on('end', () => {
+        try {
+          const contracts = readJSON(CONTRACTS_FILE);
+          const d = JSON.parse(body);
+          const idx = contracts.findIndex(c => c.id === d.id);
+          if (idx >= 0) {
+            contracts[idx] = { ...contracts[idx], ...d };
+            writeJSON(CONTRACTS_FILE, contracts);
+            addHistoryEntry({
+              action: 'update_contract',
+              username: d.updatedBy || '',
+              contractNumber: contracts[idx].contractNumber,
+              contractId: contracts[idx].id,
+            });
+            res.writeHead(200);
+            res.end(
+              JSON.stringify({ success: true, contract: contracts[idx] })
+            );
+          } else {
+            res.writeHead(404);
+            res.end(JSON.stringify({ error: 'Контракт не найден' }));
+          }
+        } catch (e) {
+          res.writeHead(400);
+          res.end(JSON.stringify({ error: 'Неверные данные' }));
+        }
+      });
+      return;
+    }
+    if (req.method === 'DELETE') {
+      let body = '';
+      req.on('data', chunk => (body += chunk));
+      req.on('end', () => {
+        try {
+          const { id } = JSON.parse(body);
+          let contracts = readJSON(CONTRACTS_FILE);
+          const deleted = contracts.find(c => c.id === id);
+          contracts = contracts.filter(c => c.id !== id);
+          writeJSON(CONTRACTS_FILE, contracts);
+          if (deleted)
+            addHistoryEntry({
+              action: 'delete_contract',
+              contractNumber: deleted.contractNumber,
+              contractId: id,
+            });
+          res.writeHead(200);
+          res.end(JSON.stringify({ success: true }));
+        } catch (e) {
+          res.writeHead(400);
+          res.end(JSON.stringify({ error: 'Ошибка' }));
+        }
+      });
       return;
     }
   }

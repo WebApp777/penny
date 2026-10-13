@@ -584,6 +584,49 @@
           </div>
         </div>
 
+        <div class="page-content fill-page" id="contractsPage">
+          <div class="content-card">
+            <span class="badge"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-file" />
+              </svg>
+              Договорная база</span
+            >
+            <div class="toolbar-row">
+              <button
+                class="submit-btn admin-only-btn mb-0"
+                id="openAddContractModal"
+              >
+                Добавить контракт
+              </button>
+            </div>
+            <div class="table-container">
+              <table id="contractsTable">
+                <thead>
+                  <tr>
+                    <th>№</th>
+                    <th>Дата заключения</th>
+                    <th>Номер контракта</th>
+                    <th>Реквизиты нашего входящего</th>
+                    <th>Вид работ</th>
+                    <th>Изделия</th>
+                    <th>Краткое наименование</th>
+                    <th>Срок гарантии</th>
+                    <th>Дата акта сдачи-приёмки</th>
+                    <th>Гарантия до</th>
+                    <th>Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="contractsTableBody">
+                  <tr>
+                    <td colspan="11" class="no-records">Нет контрактов</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <div class="page-content" id="statisticsPage">
           <div class="content-card">
             <span class="badge"
@@ -1057,6 +1100,14 @@
             />
           </div>
           <div class="form-group">
+            <label for="deviceSupplyContract"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-file" />
+              </svg>
+              Контракт поставки</label
+            ><select id="deviceSupplyContract"></select>
+          </div>
+          <div class="form-group">
             <label for="deviceSupplyBasis"
               ><svg class="icon" aria-hidden="true">
                 <use href="#i-clipboard" />
@@ -1315,6 +1366,15 @@
             />
           </div>
 
+          <div class="form-group" id="editRepairContractGroup" style="display: none">
+            <label for="editRepairContract"
+              ><svg class="icon" aria-hidden="true"><use href="#i-file" /></svg>
+              Контракт на СО</label
+            ><select id="editRepairContract">
+              <option value="">— Не выбран —</option>
+            </select>
+          </div>
+
           <div
             class="form-group col-span-all"
             id="editDefectActGroup"
@@ -1493,6 +1553,14 @@
             ><input type="text" id="editDeviceSerial" required />
           </div>
           <div class="form-group">
+            <label for="editDeviceSupplyContract"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-file" />
+              </svg>
+              Контракт поставки</label
+            ><select id="editDeviceSupplyContract"></select>
+          </div>
+          <div class="form-group">
             <label for="editDeviceSupplyBasis"
               ><svg class="icon" aria-hidden="true">
                 <use href="#i-clipboard" />
@@ -1552,6 +1620,228 @@
             ><button type="submit" class="modal-save-btn">
               <svg class="icon" aria-hidden="true"><use href="#i-save" /></svg>
               Сохранить
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="addContractModalOverlay">
+      <div class="modal-content modal-w-1000">
+        <div class="modal-header">
+          <h2>Добавить контракт</h2>
+          <button class="modal-close-btn" id="closeAddContractModal">
+            &times;
+          </button>
+        </div>
+        <form class="modal-form" id="addContractForm">
+          <div class="form-group col-span-all">
+            <label for="contractShortName"
+              ><svg class="icon" aria-hidden="true"><use href="#i-file" /></svg>
+              Краткое наименование *</label
+            ><input
+              type="text"
+              id="contractShortName"
+              placeholder="Например: Договор на поставку коммутаторов"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="contractSignDate"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-calendar" />
+              </svg>
+              Дата заключения *</label
+            ><input type="date" id="contractSignDate" required />
+          </div>
+          <div class="form-group">
+            <label for="contractNumber"
+              ><svg class="icon" aria-hidden="true"><use href="#i-hash" /></svg>
+              Номер контракта *</label
+            ><input
+              type="text"
+              id="contractNumber"
+              placeholder="Например: №47/25"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="contractIncomingRequisites"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-clipboard" />
+              </svg>
+              Реквизиты нашего входящего</label
+            ><input
+              type="text"
+              id="contractIncomingRequisites"
+              placeholder="Входящий номер и дата"
+            />
+          </div>
+          <div class="form-group">
+            <label for="contractWorkType"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-tool" />
+              </svg>
+              Вид работ</label
+            ><select id="contractWorkType">
+              <option value="Сервис">Сервис</option>
+              <option value="Доработка">Доработка</option>
+              <option value="Поставка">Поставка</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="contractProducts"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-package" />
+              </svg>
+              Изделия (действие контракта)</label
+            ><input
+              type="text"
+              id="contractProducts"
+              placeholder="Изделия, на которые распространяется контракт"
+            />
+          </div>
+          <div class="form-group">
+            <label for="contractWarrantyMonths"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-clock" />
+              </svg>
+              Срок гарантии, мес.</label
+            ><input
+              type="number"
+              id="contractWarrantyMonths"
+              min="0"
+              step="1"
+              placeholder="Например: 24"
+            />
+          </div>
+          <div class="form-group">
+            <label for="contractActDate"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-calendar" />
+              </svg>
+              Дата подписания акта сдачи-приёмки</label
+            ><input type="date" id="contractActDate" />
+          </div>
+          <p class="contract-hint col-span-all" id="contractWarrantyHint"></p>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="modal-cancel-btn"
+              id="cancelAddContractBtn"
+            >
+              Отмена</button
+            ><button type="submit" class="modal-save-btn">
+              Добавить контракт
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="editContractModalOverlay">
+      <div class="modal-content modal-w-1000">
+        <div class="modal-header">
+          <h2>Редактирование контракта</h2>
+          <button class="modal-close-btn" id="closeEditContractModal">
+            &times;
+          </button>
+        </div>
+        <form class="modal-form" id="editContractForm">
+          <div class="form-group col-span-all">
+            <label for="editContractShortName"
+              ><svg class="icon" aria-hidden="true"><use href="#i-file" /></svg>
+              Краткое наименование *</label
+            ><input
+              type="text"
+              id="editContractShortName"
+              placeholder="Краткое наименование"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="editContractSignDate"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-calendar" />
+              </svg>
+              Дата заключения *</label
+            ><input type="date" id="editContractSignDate" required />
+          </div>
+          <div class="form-group">
+            <label for="editContractNumber"
+              ><svg class="icon" aria-hidden="true"><use href="#i-hash" /></svg>
+              Номер контракта *</label
+            ><input type="text" id="editContractNumber" required />
+          </div>
+          <div class="form-group">
+            <label for="editContractIncomingRequisites"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-clipboard" />
+              </svg>
+              Реквизиты нашего входящего</label
+            ><input
+              type="text"
+              id="editContractIncomingRequisites"
+              placeholder="Входящий номер и дата"
+            />
+          </div>
+          <div class="form-group">
+            <label for="editContractWorkType"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-tool" />
+              </svg>
+              Вид работ</label
+            ><select id="editContractWorkType">
+              <option value="Сервис">Сервис</option>
+              <option value="Доработка">Доработка</option>
+              <option value="Поставка">Поставка</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editContractProducts"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-package" />
+              </svg>
+              Изделия (действие контракта)</label
+            ><input
+              type="text"
+              id="editContractProducts"
+              placeholder="Изделия, на которые распространяется контракт"
+            />
+          </div>
+          <div class="form-group">
+            <label for="editContractWarrantyMonths"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-clock" />
+              </svg>
+              Срок гарантии, мес.</label
+            ><input
+              type="number"
+              id="editContractWarrantyMonths"
+              min="0"
+              step="1"
+              placeholder="Например: 24"
+            />
+          </div>
+          <div class="form-group">
+            <label for="editContractActDate"
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-calendar" />
+              </svg>
+              Дата подписания акта сдачи-приёмки</label
+            ><input type="date" id="editContractActDate" />
+          </div>
+          <p class="contract-hint col-span-all" id="editContractWarrantyHint"></p>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="modal-cancel-btn"
+              id="cancelEditContractBtn"
+            >
+              Отмена</button
+            ><button type="submit" class="modal-save-btn">
+              <svg class="icon" aria-hidden="true"><use href="#i-save" /></svg>
+              Сохранить изменения
             </button>
           </div>
         </form>
