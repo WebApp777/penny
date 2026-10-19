@@ -314,6 +314,30 @@ body.panel-expanded {
 .nav-link.active svg {
   stroke: var(--accent);
 }
+/* Активный пункт меню: плавно выезжающий акцентный индикатор слева */
+.nav-link {
+  position: relative;
+}
+.nav-link::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 3px;
+  height: 56%;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: translateY(-50%) scaleY(0);
+  transform-origin: center;
+  opacity: 0.9;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.side-panel:not(.expanded) .nav-link::before {
+  left: 2px;
+}
+.nav-link.active::before {
+  transform: translateY(-50%) scaleY(1);
+}
 
 .delete-nav-btn {
   position: absolute;
@@ -1232,6 +1256,15 @@ td {
 }
 .modal-overlay.active {
   display: flex;
+  animation: overlayFade 0.25s ease backwards;
+}
+@keyframes overlayFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .modal-content {
@@ -1248,7 +1281,7 @@ td {
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.32),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  animation: modalSlideIn 0.3s ease;
+  animation: modalSlideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
   scrollbar-width: thin;
   scrollbar-color: var(--glass-border) transparent;
 }
@@ -1267,11 +1300,11 @@ td {
 @keyframes modalSlideIn {
   from {
     opacity: 0;
-    transform: translateY(-30px);
+    transform: translateY(-26px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -1362,8 +1395,24 @@ td {
 .modal-form select:focus,
 .modal-form textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(124, 92, 252, 0.1);
+  box-shadow: 0 0 0 3px rgba(124, 92, 252, 0.28);
   outline: none;
+}
+/* Фокус-подсветка: мягкое акцентное свечение вокруг любых полей ввода */
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus,
+.modal-form input:focus,
+.modal-form select:focus,
+.modal-form textarea:focus,
+.filter-bar input:focus,
+.filter-bar select:focus,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(124, 92, 252, 0.28);
 }
 .modal-form input[readonly],
 .modal-form select[disabled],
@@ -1461,6 +1510,7 @@ td {
   .auth-container {
     background: rgba(15, 15, 35, 0);
     -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
   }
   [data-theme='light'] .auth-container {
     background: rgba(240, 242, 248, 0.5);
@@ -1609,6 +1659,53 @@ td {
   flex: 1;
   gap: 1rem;
 }
+/* Переход между страницами: плавное проявление. Только opacity — сдвиг
+   (translateY) на самом .page-content влиял на scrollIntoView: цель скролла
+   считалась по смещённому положению, и после входа оставался отступ (нужно
+   было доскролливать вверх). Движение дают cardPop/rowIn. */
+.page-content.active {
+  animation: pageContentIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.page-content.active > .content-card {
+  animation: cardPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+.page-content.active > .content-card:nth-child(2) {
+  animation-delay: 0.05s;
+}
+.page-content.active > .content-card:nth-child(3) {
+  animation-delay: 0.1s;
+}
+@keyframes pageContentIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cardPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+/* Строки таблиц появляются каскадом (только opacity — надёжно для <tr>) */
+tbody tr {
+  animation: rowIn 0.3s ease backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 22ms);
+}
+@keyframes rowIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 /* Страницы с таблицей: страница по высоте равна окну (минус отступы
    .main-content), таблица занимает всё оставшееся место и скроллится сама */
 .page-content.fill-page.active {
@@ -1708,6 +1805,25 @@ td {
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--accent);
+}
+/* Плитки аналитики появляются каскадом (цифры досчитывает JS) */
+.stats-grid .stat-card {
+  animation: cardPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+.stats-grid .stat-card:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.stats-grid .stat-card:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.stats-grid .stat-card:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.stats-grid .stat-card:nth-child(5) {
+  animation-delay: 0.24s;
+}
+.stats-grid .stat-card:nth-child(6) {
+  animation-delay: 0.3s;
 }
 
 .constructor-tab {
@@ -2056,51 +2172,92 @@ td {
   color: rgba(255, 255, 255, 0.8);
 }
 
-.toast {
+.toast-root {
   position: fixed;
-  bottom: 2rem;
-  right: 2rem;
-  background: rgba(124, 92, 252, 0.6);
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.toast {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  max-width: min(420px, calc(100vw - 3rem));
+  background: linear-gradient(
+    135deg,
+    rgba(74, 88, 221, 0.92),
+    rgba(108, 92, 231, 0.84)
+  );
   color: white;
-  padding: 0.8rem 1.5rem;
-  border-radius: 10px;
+  padding: 0.8rem 1.3rem;
+  border-radius: 12px;
   font-size: 0.9rem;
   font-weight: 600;
-  z-index: 99999;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
   -webkit-backdrop-filter: blur(10px) saturate(140%);
   backdrop-filter: blur(10px) saturate(140%);
+  transform: translateX(calc(100% + 2rem));
+  animation:
+    toastIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+    toastOut 0.35s ease 3s forwards;
+}
+.toast--error {
+  background: linear-gradient(
+    135deg,
+    rgba(206, 58, 58, 0.95),
+    rgba(235, 87, 87, 0.88)
+  );
+}
+.toast__body {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-  animation:
-    toastIn 0.3s ease,
-    toastOut 0.3s ease 2.7s;
-  opacity: 0;
-  transform: translateY(20px);
 }
-.toast.show {
-  opacity: 1;
-  transform: translateY(0);
+.toast__body .icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: white;
+}
+.toast__life {
+  position: absolute;
+  left: 0.7rem;
+  right: 0.7rem;
+  bottom: 0.3rem;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.65);
+  transform-origin: left;
+  animation: toastLife 3s linear forwards;
 }
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateX(calc(100% + 2rem));
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateX(0);
   }
 }
 @keyframes toastOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
   to {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateX(calc(100% + 1rem)) scale(0.96);
+  }
+}
+@keyframes toastLife {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }
 
@@ -2602,4 +2759,100 @@ tbody tr.row-selected {
 }
 .contract-hint strong {
   color: var(--accent, #7c5cfc);
+}
+
+/* ================= Живые детали интерфейса ================= */
+/* Кнопки, поддерживающие ripple: позиционирование + клип */
+.submit-btn,
+.modal-save-btn,
+.add-nav-btn,
+.export-btn {
+  position: relative;
+  overflow: hidden;
+}
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0.2) 65%,
+    transparent 100%
+  );
+  transform: scale(0);
+  animation: rippleAnim 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  z-index: 0;
+}
+[data-theme='light'] .ripple {
+  background: radial-gradient(
+    circle,
+    rgba(90, 90, 122, 0.35) 0%,
+    rgba(90, 90, 122, 0.12) 65%,
+    transparent 100%
+  );
+}
+@keyframes rippleAnim {
+  0% {
+    transform: scale(0);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+/* Тактильное нажатие: кнопка чуть «вдавливается» */
+.submit-btn:active,
+.modal-save-btn:active,
+.add-nav-btn:active,
+.export-btn:active,
+.nav-link:active,
+.theme-toggle:active,
+.toggle-panel-btn:active {
+  transform: translateY(1px) scale(0.97);
+}
+/* Плавный уход загрузочного экрана */
+.loading-screen {
+  transition: opacity 0.45s ease;
+}
+.loading-screen.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Тонкая переливка акцентной полосы панели */
+.panel-accent {
+  background: linear-gradient(
+    90deg,
+    var(--accent),
+    #5c7cfc,
+    var(--accent-hover)
+  );
+  background-size: 200% 100%;
+  animation: accentShift 7s ease-in-out infinite alternate;
+}
+@keyframes accentShift {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* Пользователи, предпочитающие минимум движения: всё мгновенно */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  .ripple {
+    display: none !important;
+  }
 }

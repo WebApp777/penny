@@ -270,10 +270,14 @@ function searchDevices(query) {
   const devices = readJSON(DEVICES_FILE);
   const q = (query || '').toLowerCase();
   if (!q) return devices.slice(0, 20);
-  // Точные совпадения серийного номера — всегда первыми
-  // (сначала устройства с изделием), чтобы не потерялись из-за лимита
+  // Точные совпадения серийного номера (или id — для поиска устройства при
+  // откате) — всегда первыми, чтобы не потерялись из-за лимита
   const results = devices
-    .filter(d => d.serialNumber && d.serialNumber.toLowerCase() === q)
+    .filter(
+      d =>
+        (d.id && String(d.id).toLowerCase() === q) ||
+        (d.serialNumber && d.serialNumber.toLowerCase() === q)
+    )
     .sort((a, b) => (b.product ? 1 : 0) - (a.product ? 1 : 0));
   for (const d of devices) {
     if (results.length >= 20) break;
@@ -693,8 +697,18 @@ const server = http.createServer((req, res) => {
         try {
           const devices = readJSON(DEVICES_FILE);
           const d = JSON.parse(body);
+          // Откат (автоматическое восстановление данных устройства при удалении
+          // заявки): не пишем такие изменения в историю и не создаём дубликат,
+          // если устройства уже нет в базе.
+          const isUndo = d._undo === true;
+          delete d._undo;
+          // Полноценное редактирование устройства из интерфейса шлёт id — находим
+          // и обновляем ИМЕННО это устройство. Иначе при смене серийного номера
+          // поиск по новому серийнику «не найдёт» запись, и PUT создаст дубликат,
+          // а старое устройство останется в базе. Технические обновления из заявок
+          // (только serialNumber + location, без id) ищутся по серийному номеру.
           const idx = devices.findIndex(
-            dev => dev.serialNumber === d.serialNumber
+            dev => (d.id ? dev.id === d.id : dev.serialNumber === d.serialNumber)
           );
 
           // Проверяем: это «техническое» обновление только расположения
@@ -702,17 +716,18 @@ const server = http.createServer((req, res) => {
           // редактирование устройства из интерфейса?
           const keys = Object.keys(d);
           const isLocationOnly =
-            keys.length === 2 &&
             keys.includes('serialNumber') &&
-            keys.includes('location');
+            keys.includes('location') &&
+            (keys.length === 2 ||
+              (keys.length === 3 && keys.includes('id')));
 
           if (idx >= 0) {
             devices[idx] = { ...devices[idx], ...d };
             writeJSON(DEVICES_FILE, devices);
 
             // В историю пишем только полноценные изменения устройства,
-            // не технические PUT-ы на расположение
-            if (!isLocationOnly) {
+            // не технические PUT-ы на расположение и не автоматические откаты
+            if (!isLocationOnly && !isUndo) {
               addHistoryEntry({
                 action: 'update_device',
                 serialNumber: d.serialNumber,
@@ -722,6 +737,12 @@ const server = http.createServer((req, res) => {
 
             res.writeHead(200);
             res.end(JSON.stringify({ success: true, device: devices[idx] }));
+          } else if (isUndo) {
+            // Откат, но устройства уже нет (удалено вручную или сменён серийный
+            // номер) — молча пропускаем, чтобы не создавать дубликат со старыми
+            // данными.
+            res.writeHead(200);
+            res.end(JSON.stringify({ success: true, skippedDevice: true }));
           } else {
             d.id = 'dev_' + Date.now();
             d.createdAt = new Date().toISOString();
@@ -749,12 +770,15 @@ const server = http.createServer((req, res) => {
       req.on('data', chunk => (body += chunk));
       req.on('end', () => {
         try {
-          const { id } = JSON.parse(body);
+          const data = JSON.parse(body);
+          const { id } = data;
+          const isUndo = data._undo === true;
           let devices = readJSON(DEVICES_FILE);
           const deleted = devices.find(d => d.id === id);
           devices = devices.filter(d => d.id !== id);
           writeJSON(DEVICES_FILE, devices);
-          if (deleted)
+          // Автоматический откат при удалении заявки в историю не пишем
+          if (deleted && !isUndo)
             addHistoryEntry({
               action: 'delete_device',
               serialNumber: deleted.serialNumber,

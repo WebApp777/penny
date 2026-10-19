@@ -239,5 +239,86 @@
     "serialNumber": "KY-2023-011",
     "id": "hist_1791924274899_rl1til",
     "timestamp": "2026-10-13T20:44:34.900Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "asdfg",
+    "product": "Тест",
+    "device": "Коммутатор",
+    "id": "hist_1792410922717_nqr6xt",
+    "timestamp": "2026-10-19T11:55:22.717Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "asdfgs",
+    "created": true,
+    "id": "hist_1792410930030_gs4x9l",
+    "timestamp": "2026-10-19T11:55:30.030Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "asdfgs",
+    "id": "hist_1792411332129_yjfh01",
+    "timestamp": "2026-10-19T12:02:12.129Z"
+  },
+  {
+    "action": "update_device",
+    "serialNumber": "asdfgы",
+    "changes": {
+      "id": "dev_1792410922715",
+      "serialNumber": "asdfgы",
+      "product": "Тест",
+      "device": "Коммутатор",
+      "supplyBasis": "Договор №47",
+      "contractId": "",
+      "spRequisites": "12321",
+      "lsiRequisites": "12321",
+      "location": "632",
+      "specs": "",
+      "warranty": "",
+      "notes": ""
+    },
+    "id": "hist_1792411338146_y4olf0",
+    "timestamp": "2026-10-19T12:02:18.146Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "asdfgы",
+    "id": "hist_1792411351702_4zwjss",
+    "timestamp": "2026-10-19T12:02:31.702Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "asdfg",
+    "product": "Тест",
+    "device": "Коммутатор",
+    "id": "hist_1792411361430_hngz7z",
+    "timestamp": "2026-10-19T12:02:41.430Z"
+  },
+  {
+    "action": "update_device",
+    "serialNumber": "asdfga",
+    "changes": {
+      "id": "dev_1792411361428",
+      "serialNumber": "asdfga",
+      "product": "Тест",
+      "device": "Коммутатор",
+      "supplyBasis": "Договор №47",
+      "contractId": "",
+      "spRequisites": "12321",
+      "lsiRequisites": "ЛСИ-458",
+      "location": "",
+      "specs": "",
+      "warranty": "",
+      "notes": ""
+    },
+    "id": "hist_1792411372309_8hc5sp",
+    "timestamp": "2026-10-19T12:02:52.309Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "asdfga",
+    "id": "hist_1792411382807_upa8jo",
+    "timestamp": "2026-10-19T12:03:02.807Z"
   }
 ]

@@ -1,6 +1,18 @@
 (function () {
   'use strict';
 
+  // script.js — КЛИЕНТСКИЙ скрипт для браузера (SPA), его нельзя запускать
+  // через Node напрямую. Если такое случилось — подскажем правильную команду.
+  if (typeof module !== 'undefined' && module.exports) {
+    console.error(
+      'script.js — это клиентский скрипт браузера, он не запускается напрямую.\n' +
+        'Для запуска сервера выполните:  node server.js   (или npm start)\n' +
+        'После этого откройте в браузере: http://localhost:3000'
+    );
+    if (typeof process !== 'undefined' && process.exit) process.exit(1);
+    return;
+  }
+
   const API = {
     users: '/penny/users',
     navigation: '/penny/navigation',
@@ -98,17 +110,43 @@
   }
 
   function showToast(message, type = 'success') {
+    let root = document.getElementById('toastRoot');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'toastRoot';
+      root.className = 'toast-root';
+      document.body.appendChild(root);
+    }
     const toast = document.createElement('div');
-    toast.className = 'toast';
+    toast.className = 'toast toast--' + (type === 'error' ? 'error' : 'success');
+    const toastIcon =
+      type === 'error' ? ICON('alert-triangle') : ICON('check-circle');
     toast.innerHTML =
-      type === 'success' ? ICON('check-circle') + ' ' + message : message;
-    document.body.appendChild(toast);
-    requestAnimationFrame(() => toast.classList.add('show'));
-    setTimeout(() => {
-      toast.classList.remove('show');
-      setTimeout(() => toast.remove(), 300);
-    }, 3000);
+      '<div class="toast__body">' +
+      toastIcon +
+      `<span>${message}</span>` +
+      '</div><div class="toast__life" aria-hidden="true"></div>';
+    root.appendChild(toast);
+    setTimeout(() => toast.remove(), 3400);
   }
+
+  // Эффект «волны» на главных кнопках при нажатии (делегирование)
+  document.addEventListener('pointerdown', e => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const btn = e.target.closest(
+      '.submit-btn, .modal-save-btn, .add-nav-btn, .export-btn, .nav-link'
+    );
+    if (!btn || btn.disabled) return;
+    const rect = btn.getBoundingClientRect();
+    const d = Math.max(rect.width, rect.height) * 2;
+    const span = document.createElement('span');
+    span.className = 'ripple';
+    span.style.width = span.style.height = d + 'px';
+    span.style.left = e.clientX - rect.left - d / 2 + 'px';
+    span.style.top = e.clientY - rect.top - d / 2 + 'px';
+    btn.appendChild(span);
+    span.addEventListener('animationend', () => span.remove());
+  });
 
   async function loadData() {
     try {
@@ -280,6 +318,22 @@
     return dev;
   }
 
+  // Поиск устройства по id (находит и устройства без изделия — те, что
+  // создаются из заявок «Перемещение»; используется при откате по журналу)
+  async function getDeviceById(deviceId) {
+    if (!deviceId) return null;
+    try {
+      const r = await fetch(
+        API.devices + '/search?q=' + encodeURIComponent(deviceId)
+      );
+      if (!r.ok) return null;
+      const list = await r.json();
+      return list.find(d => d.id === deviceId) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function setupSuggestions(inpId, sugId, cb) {
     const inp = document.getElementById(inpId),
       sug = document.getElementById(sugId);
@@ -417,9 +471,9 @@
   togglePanelBtn.addEventListener('click', togglePanel);
 
   function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
     currentTheme = theme;
     localStorage.setItem('navipro_theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
     const icon = themeToggle.querySelector('svg');
     if (theme === 'dark')
       icon.innerHTML =
@@ -732,12 +786,27 @@
     return d.innerHTML;
   }
 
-  // Плавная прокрутка окна к началу выбранного раздела (сайдбар закреплён).
-  // scrollIntoView сам находит скролл-контейнер, поэтому не зависит от scrollY.
+  // Плавная смена страниц: кроссфейд всего экрана убран (воспринимался как
+  // «затухание»). «Живость» дают CSS-анимации pageContentIn/cardPop/rowIn.
+  function switchPage(fn) {
+    fn();
+  }
+
+  // Прокрутка к верхней позиции раздела. Цель — САМЫЙ ВЕРХ документа (0):
+  // scrollIntoView(block:'start') прижимал верх раздела к краю окна и «съедал»
+  // верхний padding у .main-content (оставался scrollTop ≈ 1rem, приходилось
+  // доскролливать вверх, чтобы отступ стал виден). Трансформ-анимаций (translateY)
+  // на .page-content нет, поэтому цель не смещается и скролл получается точным.
   function scrollMainToTop() {
-    const activePage = document.querySelector('.page-content.active');
-    if (!activePage) return;
-    activePage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!document.querySelector('.page-content.active')) return;
+    const mainContent = document.querySelector('.main-content');
+    if (mainContent && mainContent.scrollTop) {
+      mainContent.scrollTop = 0; // на случай, если контейнер стал скроллером
+    }
+    const smooth =
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scroller = document.scrollingElement || document.documentElement;
+    scroller.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
   }
 
   function renderNavMenu() {
@@ -775,26 +844,28 @@
       button.addEventListener('click', () => {
         activeNavId = item.id;
         renderNavMenu();
-        document
-          .querySelectorAll('.page-content')
-          .forEach(p => p.classList.remove('active'));
-        if (item.id === 'home')
-          document.getElementById('homePage').classList.add('active');
-        else if (item.id === 'all_devices') {
-          document.getElementById('allDevicesPage').classList.add('active');
-          renderDevicesTable();
-        } else if (item.id === 'contracts') {
-          document.getElementById('contractsPage').classList.add('active');
-          renderContractsTable();
-        } else if (item.id === 'statistics') {
-          document.getElementById('statisticsPage').classList.add('active');
-          loadStatistics();
-        } else if (item.id === 'instructions') {
-          document.getElementById('instructionsPage').classList.add('active');
-          switchInstructionTab(
-            currentUserRole === 'admin' ? 'admin_guide' : 'user_guide'
-          );
-        } else if (item.isCustom) renderCustomSection(item);
+        switchPage(() => {
+          document
+            .querySelectorAll('.page-content')
+            .forEach(p => p.classList.remove('active'));
+          if (item.id === 'home')
+            document.getElementById('homePage').classList.add('active');
+          else if (item.id === 'all_devices') {
+            document.getElementById('allDevicesPage').classList.add('active');
+            renderDevicesTable();
+          } else if (item.id === 'contracts') {
+            document.getElementById('contractsPage').classList.add('active');
+            renderContractsTable();
+          } else if (item.id === 'statistics') {
+            document.getElementById('statisticsPage').classList.add('active');
+            loadStatistics();
+          } else if (item.id === 'instructions') {
+            document.getElementById('instructionsPage').classList.add('active');
+            switchInstructionTab(
+              currentUserRole === 'admin' ? 'admin_guide' : 'user_guide'
+            );
+          } else if (item.isCustom) renderCustomSection(item);
+        });
         scrollMainToTop();
       });
       if (
@@ -838,10 +909,12 @@
       if (pageEl) pageEl.remove();
       if (activeNavId === navId) activeNavId = 'home';
       renderNavMenu();
-      document
-        .querySelectorAll('.page-content')
-        .forEach(p => p.classList.remove('active'));
-      document.getElementById('homePage').classList.add('active');
+      switchPage(() => {
+        document
+          .querySelectorAll('.page-content')
+          .forEach(p => p.classList.remove('active'));
+        document.getElementById('homePage').classList.add('active');
+      });
       scrollMainToTop();
     }
   }
@@ -1110,10 +1183,12 @@
   function renderCustomSection(section) {
     const existing = document.getElementById('page_' + section.id);
     if (existing) {
-      document
-        .querySelectorAll('.page-content')
-        .forEach(p => p.classList.remove('active'));
-      existing.classList.add('active');
+      switchPage(() => {
+        document
+          .querySelectorAll('.page-content')
+          .forEach(p => p.classList.remove('active'));
+        existing.classList.add('active');
+      });
       return;
     }
     const config = section.config || {},
@@ -1236,6 +1311,7 @@
     if (nr) tb.innerHTML = '';
     const tc = section.config?.tableColumns || [];
     const tr = document.createElement('tr');
+    tr.style.setProperty('--i', String(tb.children.length));
     let rh = '';
     tc.forEach(c => {
       let v = '-';
@@ -1372,6 +1448,7 @@
 
   function renderRecordRow(r, tb) {
     const tr = document.createElement('tr');
+    tr.style.setProperty('--i', String(tb.children.length));
     if (r.status === 'repair' && !r.completed) tr.classList.add('repair-row');
     else if (r.status === 'replace') tr.classList.add('repair-row');
     else if (r.status === 'archive') tr.classList.add('archive-row');
@@ -1526,8 +1603,21 @@
   // Сначала применяются изменения устройств, потом сохраняется заявка.
   // Если что-то не удалось, уже сделанные изменения устройств откатываются,
   // и пользователь видит сообщение — расхождений между заявкой и устройством нет.
-  async function saveWithDeviceChanges(changes, saveRecord) {
+  // Параллельно собирается журнал deviceUndo и сохраняется в самой заявке,
+  // чтобы при её удалении можно было полностью откатить устройство:
+  //  - { op:'restore', id, serialNumber, values } — вернуть полям устройства
+  //    значения, которые были до применения заявки;
+  //  - { op:'delete', id, serialNumber } — удалить устройство, созданное заявкой.
+  // recordData — объект заявки, в который будет дописан deviceUndo;
+  // prevUndoLog — журнал той же заявки от предыдущих правок.
+  async function saveWithDeviceChanges(
+    changes,
+    saveRecord,
+    recordData,
+    prevUndoLog
+  ) {
     const undo = [];
+    const undoLog = [];
     const rollback = async () => {
       let failed = false;
       for (const fn of undo.reverse()) {
@@ -1551,11 +1641,20 @@
           const j = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error('Не удалось создать устройство');
           const newId = j.device && j.device.id;
-          if (newId) undo.push(() => apiDelete(API.devices, { id: newId }));
+          if (newId) {
+            undo.push(() =>
+              apiDelete(API.devices, { id: newId, _undo: true })
+            );
+            undoLog.push({
+              op: 'delete',
+              id: newId,
+              serialNumber: ch.create.serialNumber || '',
+            });
+          }
         } else {
           const cur = await getDeviceFresh(ch.serialNumber);
           if (!cur) continue; // устройства нет — менять нечего
-          const prev = { serialNumber: ch.serialNumber };
+          const prev = { id: cur.id, serialNumber: ch.serialNumber };
           Object.keys(ch.fields).forEach(k => (prev[k] = cur[k] || ''));
           const r = await fetch(API.devices, {
             method: 'PUT',
@@ -1570,9 +1669,18 @@
             const rr = await fetch(API.devices, {
               method: 'PUT',
               headers: jsonHeaders,
-              body: JSON.stringify(prev),
+              body: JSON.stringify({ ...prev, _undo: true }),
             });
             if (!rr.ok) throw new Error('rollback');
+          });
+          undoLog.push({
+            op: 'restore',
+            id: cur.id,
+            serialNumber: ch.serialNumber,
+            values: Object.keys(ch.fields).reduce((acc, k) => {
+              acc[k] = cur[k] || '';
+              return acc;
+            }, {}),
           });
         }
       }
@@ -1583,6 +1691,10 @@
           (ok ? '' : ' Проверьте данные устройства в «Вся техника».')
       );
       return false;
+    }
+    if (recordData && undoLog.length) {
+      // Дописываем журнал в заявку ДО её сохранения, чтобы он попал на сервер
+      recordData.deviceUndo = mergeDeviceUndo(prevUndoLog, undoLog);
     }
     let saved = false;
     try {
@@ -1601,6 +1713,48 @@
     return true;
   }
 
+  // Объединяет журналы отката разных правок одной заявки. Для каждого поля
+  // устройства остаётся самое раннее значение («до того, как заявка впервые
+  // изменила это поле») — тогда удаление заявки полностью откатывает её.
+  function mergeDeviceUndo(prevLog, newLog) {
+    const res = [];
+    const byId = new Map();
+    for (const e of prevLog || []) {
+      if (!e || !e.id) continue;
+      if (e.op === 'delete') {
+        res.push({ ...e });
+        continue;
+      }
+      if (e.op === 'restore') {
+        const copy = { ...e, values: { ...(e.values || {}) } };
+        byId.set(e.id, copy);
+        res.push(copy);
+      }
+    }
+    for (const e of newLog || []) {
+      if (!e || !e.id) continue;
+      if (e.op === 'delete') {
+        if (!res.some(x => x.op === 'delete' && x.id === e.id))
+          res.push({ ...e });
+        continue;
+      }
+      if (e.op !== 'restore') continue;
+      let existing = byId.get(e.id);
+      if (!existing) {
+        existing = { ...e, values: { ...(e.values || {}) } };
+        byId.set(e.id, existing);
+        res.push(existing);
+      } else {
+        for (const [f, v] of Object.entries(e.values || {})) {
+          // Первое изменение поля остаётся «состоянием до заявки»
+          if (!Object.prototype.hasOwnProperty.call(existing.values, f))
+            existing.values[f] = v;
+        }
+      }
+    }
+    return res;
+  }
+
   // Все заявки по серийному номеру — с сервера, а не из списка в браузере
   // (там только загруженная страница и с учётом выбранных фильтров)
   async function fetchAllRecordsBySerial(serial) {
@@ -1613,6 +1767,21 @@
       if (page >= r.totalPages) break;
     }
     return all.filter(x => x.serialNumber === serial);
+  }
+
+  // Все заявки без фильтров (нужны при удалении заявки, чтобы проверить:
+  // не ссылается ли другая заявка на устройство и не изменила ли более поздняя
+  // заявка поля этого устройства)
+  async function fetchAllRecords() {
+    const all = [];
+    for (let page = 1; ; page++) {
+      const r = await apiGet(
+        `${API.records}?limit=500&page=${page}&sort=createdAt&order=asc`
+      );
+      all.push(...r.data);
+      if (page >= r.totalPages) break;
+    }
+    return all;
   }
 
   // Заявки по неисправности (и её продолжения) хранят:
@@ -1706,14 +1875,36 @@
     return { apply: hasLater ? null : setsLoc, pre };
   }
 
+  // Удаление заявки с полным откатом данных устройства:
+  //  - расположение основного устройства пересчитывается по полному списку
+  //    заявок, запасной вариант — журнал deviceUndo из самой заявки;
+  //  - остальные изменённые поля (реквизиты СП/ЛСИ, гарантия, тип) и
+  //    расположение дополнительных устройств (замена) восстанавливаются
+  //    по журналу deviceUndo;
+  //  - устройство, созданное заявкой, удаляется, если на него больше никто
+  //    не ссылается и его не «узаконили» через «Вся техника» (указав изделие).
+  // Откат ищет устройства по id, поэтому переименованные в «Вся техника»
+  // серийные номера не теряются и дубликаты при откате не создаются.
   async function deleteRecord(id) {
     if (!confirm('Удалить?')) return;
     const rec = records.find(r => r.id === id);
+    if (!rec) return;
 
-    // Расположение пересчитываем по полному списку заявок устройства
-    // (до удаления, пока сервер доступен для чтения)
+    const undoLog = Array.isArray(rec.deviceUndo)
+      ? rec.deviceUndo.filter(e => e && e.op)
+      : [];
+    const createEntries = undoLog.filter(e => e.op === 'delete');
+    const restoreEntries = undoLog.filter(e => e.op === 'restore');
+    const createdSerials = new Set(
+      createEntries.map(e => e.serialNumber || '').filter(Boolean)
+    );
+
+    // У заявок, которые сами создали устройство, расположение не откатываем:
+    // устройство удалим (либо оставим, если на него уже ссылаются другие заявки).
     let restoreTo = null;
-    if (rec) {
+    if (rec.serialNumber && !createdSerials.has(rec.serialNumber)) {
+      // Расположение пересчитываем по полному списку заявок устройства
+      // (до удаления, пока сервер доступен для чтения)
       try {
         restoreTo = await computeRestoreLocation(rec);
       } catch (e) {
@@ -1721,24 +1912,133 @@
       }
     }
 
+    // Свежий список остальных заявок — проверки:
+    //  - «более поздняя заявка уже изменила поле» — её значение не трогаем;
+    //  - «на устройство всё ещё ссылается другая заявка» — не удаляем его.
+    let others = null;
+    try {
+      others = (await fetchAllRecords()).filter(r => r && r.id !== id);
+    } catch (e) {}
+    const othersLoaded = Array.isArray(others);
+    const othersList = others || [];
+    const t = recTime(rec);
+    const supersededBy = {};
+    for (const o of othersList) {
+      if (!Array.isArray(o.deviceUndo) || recTime(o) <= t) continue;
+      for (const e of o.deviceUndo) {
+        if (!e || e.op !== 'restore' || !e.id) continue;
+        for (const f of Object.keys(e.values || {}))
+          supersededBy[e.id + ':' + f] = true;
+      }
+    }
+
+    // Устройство, созданное заявкой, можно удалить, только если его серийный
+    // номер больше нигде не упоминается (иначе заявки повиснут без устройства).
+    const toDeleteIds = new Set();
+    for (const e of createEntries) {
+      if (!e.id) continue;
+      const serial = (e.serialNumber || '').toLowerCase();
+      const referenced =
+        othersLoaded &&
+        serial &&
+        othersList.some(o =>
+          [
+            o.serialNumber,
+            o.newSerialNumber,
+            o.replaceSerial,
+            o.newDeviceSerial,
+          ].some(v => v && String(v).toLowerCase() === serial)
+        );
+      if (!referenced) toDeleteIds.add(e.id);
+    }
+
     try {
       await apiDelete(API.records, { id });
-      if (restoreTo) {
+    } catch (e) {
+      alert('Не удалось удалить заявку');
+      return;
+    }
+    const jsonHeaders = { 'Content-Type': 'application/json' };
+
+    // 1) Возвращаем полям устройств значения «до заявки» по журналу
+    for (const e of restoreEntries) {
+      if (!e.id || !e.values || toDeleteIds.has(e.id)) continue;
+      const isPrimary = e.serialNumber === rec.serialNumber;
+      const fields = {};
+      for (const [f, v] of Object.entries(e.values)) {
+        if (supersededBy[e.id + ':' + f]) continue;
+        if (f === 'location') {
+          // Расположение основного устройства: приоритет у пересчитанного
+          // значения (оно точнее при произвольном порядке удаления). Журнал —
+          // запасной вариант, когда пересчёт вернул null (например, это первая
+          // и единственная заявка-перемещение). Но только если нет более поздней
+          // заявки, задающей расположение: у старой заявки может не быть журнала,
+          // и мы не должны перекрывать её значение.
+          if (isPrimary) {
+            if (restoreTo !== null) continue;
+            const laterMoved = othersList.some(
+              o =>
+                recTime(o) > t &&
+                o.serialNumber === rec.serialNumber &&
+                recordSetsLocation(o)
+            );
+            if (laterMoved) continue;
+          }
+        }
+        fields[f] = v;
+      }
+      if (!Object.keys(fields).length) continue;
+      const dev = await getDeviceById(e.id);
+      if (!dev) continue;
+      try {
+        const rr = await fetch(API.devices, {
+          method: 'PUT',
+          headers: jsonHeaders,
+          body: JSON.stringify({ id: e.id, ...fields, _undo: true }),
+        });
+        if (!rr.ok)
+          showToast('Данные устройства восстановлены не полностью', 'error');
+      } catch (err) {}
+    }
+
+    // 2) Расположение основного устройства (если не вернули в шаге 1)
+    if (restoreTo) {
+      const dev = await findDeviceBySerial(rec.serialNumber);
+      if (dev && !toDeleteIds.has(dev.id)) {
         try {
-          await fetch(API.devices, {
+          const rr = await fetch(API.devices, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: jsonHeaders,
             body: JSON.stringify({
+              id: dev.id,
               serialNumber: rec.serialNumber,
               location: restoreTo,
+              _undo: true,
             }),
           });
-        } catch (e) {}
+          if (!rr.ok)
+            showToast('Расположение устройства не восстановлено', 'error');
+        } catch (err) {}
       }
-      await loadRecordsPage(1, true);
-      await loadDevicesPage(1, true);
-      await loadStatistics();
-    } catch (e) {}
+    }
+
+    // 3) Удаляем устройства, созданные заявкой (на них никто не ссылается
+    //    и они не стали полноценными записями с изделием)
+    for (const dId of toDeleteIds) {
+      const dev = await getDeviceById(dId);
+      if (!dev || (dev.product && String(dev.product).trim())) continue;
+      try {
+        await fetch(API.devices, {
+          method: 'DELETE',
+          headers: jsonHeaders,
+          body: JSON.stringify({ id: dId, _undo: true }),
+        });
+      } catch (err) {}
+    }
+
+    await loadRecordsPage(1, true);
+    await loadDevicesPage(1, true);
+    await loadStatistics();
   }
 
   async function completeRecord(id) {
@@ -2035,7 +2335,7 @@
           replaceLocation: repLoc,
           completed: st === 'info' || st === 'move',
         };
-        if (await saveWithDeviceChanges(deviceChanges, () => addRecord(data))) {
+        if (await saveWithDeviceChanges(deviceChanges, () => addRecord(data), data)) {
           showToast('Запись успешно добавлена');
           document.getElementById('recordSerial').value = '';
           document.getElementById('recordProduct').value = '';
@@ -2284,6 +2584,7 @@
     const isAdmin = currentUserRole === 'admin';
     contracts.forEach((c, i) => {
       const tr = document.createElement('tr');
+      tr.style.setProperty('--i', String(i));
       const warrantyEnd = contractWarrantyEnd(c);
       tr.innerHTML = `<td>${i + 1}</td><td>${fmtDate(c.signDate)}</td><td>${escapeHtml(c.contractNumber || '-')}</td><td>${escapeHtml(c.incomingRequisites || '-')}</td><td>${escapeHtml(c.workType || '-')}</td><td class="cell-ellipsis-150" title="${escapeHtml(c.products || '')}">${escapeHtml(c.products || '-')}</td><td>${escapeHtml(c.shortName || '-')}</td><td>${c.warrantyMonths ? c.warrantyMonths + ' мес.' : '-'}</td><td>${fmtDate(c.actDate) || '-'}</td><td>${warrantyEnd ? fmtDate(warrantyEnd) : '-'}</td>${isAdmin ? `<td><div class="action-buttons"><button class="edit-btn" title="Редактировать">${ICON('pencil')}</button><button class="delete-btn" title="Удалить">${ICON('trash')}</button></div></td>` : ''}`;
       if (isAdmin) {
@@ -3437,15 +3738,20 @@
       }
     }
 
-    const saved = await saveWithDeviceChanges(deviceChanges, async () => {
-      try {
-        await apiPut(API.records, data);
-        return true;
-      } catch (ex) {
-        alert('Не удалось сохранить');
-        return false;
-      }
-    });
+    const saved = await saveWithDeviceChanges(
+      deviceChanges,
+      async () => {
+        try {
+          await apiPut(API.records, data);
+          return true;
+        } catch (ex) {
+          alert('Не удалось сохранить');
+          return false;
+        }
+      },
+      data,
+      originalRec && originalRec.deviceUndo
+    );
     if (!saved) return;
     showToast('Изменения сохранены');
     closeEditModal();
@@ -3530,6 +3836,9 @@
     if (!editingDeviceId) return;
     const newSerial = document.getElementById('editDeviceSerial').value.trim();
     const data = {
+      id: editingDeviceId, // id редактируемого устройства — иначе при смене
+      // серийника сервер не найдёт запись (ищет по новому серийнику) и создаст
+      // ДУБЛИКАТ, оставив старое устройство
       serialNumber: newSerial,
       product: document.getElementById('editDeviceProduct').value.trim(),
       device: document.getElementById('editDeviceName').value.trim(),
@@ -4108,8 +4417,9 @@
         '<th class="col-select"><input type="checkbox" id="devicesSelectAll" title="Выбрать все устройства в таблице"></th><th>Изделие</th><th>Устройство</th><th>Серийный номер</th><th>Основание поставки</th><th>Реквизиты СП</th><th>Реквизиты ЛСИ</th><th>Расположение</th><th>Характеристики</th><th>Примечание</th><th>Дата добавления</th>' +
         (isAdmin ? '<th>Действия</th>' : '');
     }
-    visibleDevices.forEach(d => {
+    visibleDevices.forEach((d, i) => {
       const tr = document.createElement('tr');
+      tr.style.setProperty('--i', String(i));
       tr.innerHTML = `<td>${escapeHtml(d.product)}</td><td>${escapeHtml(d.device)}</td><td><a href="javascript:void(0)" onclick="openDeviceInfoModal('${escapeHtml(d.serialNumber)}')" class="serial-link">${escapeHtml(d.serialNumber)}</a></td><td>${escapeHtml(d.supplyBasis || '-')}</td><td>${escapeHtml(d.spRequisites || '-')}</td><td>${escapeHtml(d.lsiRequisites || '-')}</td><td>${escapeHtml(d.location || '-')}</td><td class="cell-ellipsis-120" title="${escapeHtml(d.specs || '')}">${escapeHtml(d.specs || '-')}</td><td class="cell-ellipsis-150" title="${escapeHtml(d.notes || '')}">${escapeHtml(d.notes || '-')}</td><td>${new Date(d.createdAt).toLocaleDateString('ru-RU')}</td>${isAdmin ? `<td><div class="action-buttons"><button class="edit-btn" title="Редактировать">${ICON('pencil')}</button><button class="delete-btn" title="Удалить">${ICON('trash')}</button></div></td>` : ''}`;
       if (isAdmin) {
         tr.querySelector('.delete-btn')?.addEventListener('click', () =>
@@ -4388,6 +4698,26 @@
     });
   }
 
+  // Счётчик цифр статистики (лёгкий count-up)
+  function animateCount(el, value) {
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.textContent = value;
+      return;
+    }
+    const from = Number(String(el.textContent).replace(/[^\d-]/g, '')) || 0;
+    if (from === value) return;
+    const start = performance.now();
+    const duration = 500;
+    const step = now => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(from + (value - from) * eased);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   async function loadStatistics() {
     try {
       const stats = await apiGet('/penny/statistics');
@@ -4397,15 +4727,12 @@
 
   function renderStatisticsFromData(stats) {
     if (!document.getElementById('statisticsPage')) return;
-    document.getElementById('statTotalDevices').textContent =
-      stats.totalDevices;
-    document.getElementById('statTotalRecords').textContent =
-      stats.totalRecords;
-    document.getElementById('statCompleted').textContent = stats.completed;
-    document.getElementById('statInProgress').textContent = stats.inProgress;
-    document.getElementById('statMalfunctions').textContent =
-      stats.malfunctions;
-    document.getElementById('statMoves').textContent = stats.moves;
+    animateCount(document.getElementById('statTotalDevices'), stats.totalDevices);
+    animateCount(document.getElementById('statTotalRecords'), stats.totalRecords);
+    animateCount(document.getElementById('statCompleted'), stats.completed);
+    animateCount(document.getElementById('statInProgress'), stats.inProgress);
+    animateCount(document.getElementById('statMalfunctions'), stats.malfunctions);
+    animateCount(document.getElementById('statMoves'), stats.moves);
     const stb = document.getElementById('statsTableBody');
     stb.innerHTML = '';
     const sp = Object.entries(stats.byProduct).sort(
@@ -4415,14 +4742,15 @@
       stb.innerHTML =
         '<tr><td colspan="6" class="no-records">Нет данных</td></tr>';
     else
-      sp.forEach(([p, s]) => {
+      sp.forEach(([p, s], i) => {
         const tr = document.createElement('tr');
+        tr.style.setProperty('--i', String(i));
         tr.innerHTML = `<td>${escapeHtml(p)}</td><td>${s.count}</td><td>${s.records}</td><td>${s.malfunctions}</td><td>${s.moves}</td><td>${s.infos}</td>`;
         stb.appendChild(tr);
       });
     const sstb = document.getElementById('statusStatsTableBody');
     sstb.innerHTML = '';
-    Object.entries(stats.byStatus).forEach(([key, s]) => {
+    Object.entries(stats.byStatus).forEach(([key, s], i) => {
       const labels = {
         malfunction: 'Неисправность',
         move: 'Перемещение',
@@ -4433,6 +4761,7 @@
       };
       if (!labels[key]) return;
       const tr = document.createElement('tr');
+      tr.style.setProperty('--i', String(i));
       tr.innerHTML = `<td>${labels[key]}</td><td>${s.total}</td><td>${s.completed}</td><td>${s.total - s.completed}</td>`;
       sstb.appendChild(tr);
     });
@@ -4568,7 +4897,8 @@
       if (!devicesAllLoaded && !devicesLoading)
         loadDevicesPage(devicesPage + 1);
     });
-    loadingScreen.classList.add('hidden');
+    loadingScreen.classList.add('fade-out');
+    setTimeout(() => loadingScreen.classList.add('hidden'), 450);
     if (!restoreSession()) authContainer.classList.remove('hidden');
   }
   init();
