@@ -2701,6 +2701,10 @@
       contracts = await apiGet(API.contracts);
       renderContractsTable();
       populateContractSelects();
+      // Контракт мог изменить гарантию связанных устройств — обновляем
+      // «Вся технику» и статистику, чтобы не показывать устаревшие даты
+      await loadDevicesPage(1, true);
+      await loadStatistics();
       showToast('Изменения сохранены');
       closeEditContractModal();
     } catch (err) {

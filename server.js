@@ -208,6 +208,74 @@ function writeJSON(filePath, data) {
   fs.renameSync(tmpPath, filePath);
 }
 
+// Дата окончания гарантии по контракту: акт (п.8) + срок гарантии (п.7).
+// Возвращает ISO-дату (YYYY-MM-DD) или '' если данных недостаточно.
+// Копия клиентской функции contractWarrantyEnd из script.js.
+function contractWarrantyEnd(c) {
+  if (!c || !c.actDate || !c.warrantyMonths) return '';
+  const months = parseInt(c.warrantyMonths, 10);
+  if (isNaN(months) || months <= 0) return '';
+  const parts = c.actDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return '';
+  const [y, m, d] = parts;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+  // Чистая арифметика месяцев: дата акта + N месяцев
+  const total = y * 12 + (m - 1) + months;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  const daysInMonth = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  const nd = Math.min(d, daysInMonth);
+  const pad = n => String(n).padStart(2, '0');
+  return `${ny}-${pad(nm)}-${pad(nd)}`;
+}
+
+// При изменении контракта пересчитывает гарантию у связанных с ним устройств:
+//  - устройства, привязанные через contractId (контракт поставки);
+//  - устройства, отремонтированные по этому контракту (запись repairContract
+//    в заявках со статусом repair / repair_done).
+// Обновляются только те warranty, которые совпадают со старым расчётным
+// значением контракта (или пусты) — «ручные» гарантии не затираются.
+function syncDevicesWarrantyForContract(oldContract, newContract) {
+  try {
+    const oldEnd = contractWarrantyEnd(oldContract);
+    const newEnd = contractWarrantyEnd(newContract);
+    if (oldEnd === newEnd) return;
+    let devices = readJSON(DEVICES_FILE);
+    let changed = false;
+    const shouldUpdate = cur => !cur || cur === oldEnd;
+    devices.forEach(dev => {
+      if (!dev) return;
+      if (dev.contractId && dev.contractId === newContract.id && shouldUpdate(dev.warranty || '')) {
+        dev.warranty = newEnd;
+        changed = true;
+      }
+    });
+    // Контракт на СО: гарантия ставилась на отремонтированное устройство
+    const records = readJSON(RECORDS_FILE);
+    const repairedSerials = new Set();
+    records.forEach(r => {
+      if (
+        r &&
+        r.repairContract === newContract.id &&
+        (r.status === 'repair' || r.status === 'repair_done') &&
+        r.serialNumber
+      ) {
+        repairedSerials.add(r.serialNumber);
+      }
+    });
+    if (repairedSerials.size) {
+      devices.forEach(dev => {
+        if (!dev) return;
+        if (repairedSerials.has(dev.serialNumber) && shouldUpdate(dev.warranty || '')) {
+          dev.warranty = newEnd;
+          changed = true;
+        }
+      });
+    }
+    if (changed) writeJSON(DEVICES_FILE, devices);
+  } catch (e) {}
+}
+
 function paginateAndFilter(data, query) {
   const page = parseInt(query.page) || 1;
   const limit = Math.min(parseInt(query.limit) || 50, 500);
@@ -846,8 +914,12 @@ const server = http.createServer((req, res) => {
           const d = JSON.parse(body);
           const idx = contracts.findIndex(c => c.id === d.id);
           if (idx >= 0) {
-            contracts[idx] = { ...contracts[idx], ...d };
+            const oldContract = { ...contracts[idx] };
+            contracts[idx] = { ...oldContract, ...d };
             writeJSON(CONTRACTS_FILE, contracts);
+            // Изменили дату акта СП или срок гарантии — пересчитываем гарантию
+            // у устройств, связанных с этим контрактом
+            syncDevicesWarrantyForContract(oldContract, contracts[idx]);
             addHistoryEntry({
               action: 'update_contract',
               username: d.updatedBy || '',
