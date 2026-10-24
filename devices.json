@@ -1,1 +1,17 @@
-[]
+[
+  {
+    "product": "Тест",
+    "device": "Коммутатор",
+    "serialNumber": "KY-2023-011",
+    "supplyBasis": "№435 — 342",
+    "contractId": "ctr_1792877396820",
+    "spRequisites": "12321",
+    "lsiRequisites": "12321",
+    "location": "344",
+    "specs": "",
+    "notes": "",
+    "warranty": "2027-11-25",
+    "id": "dev_1792862466956",
+    "createdAt": "2026-10-24T17:21:06.956Z"
+  }
+]

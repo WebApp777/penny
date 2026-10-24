@@ -1,1 +1,46 @@
-[]
+[
+  {
+    "username": "user",
+    "requestNumber": "1",
+    "importance": "2",
+    "status": "repair",
+    "serialNumber": "KY-2023-011",
+    "newSerialNumber": "",
+    "product": "Тест",
+    "techType": "Коммутатор",
+    "newTechType": "",
+    "location": "344",
+    "newLocation": "",
+    "description": "gfdgdfgf",
+    "newSPRequisites": "",
+    "newLSIRequisites": "",
+    "malfunctionDate": "2026-10-24T00:41",
+    "breakLocation": "",
+    "brokenLocation": "344",
+    "recoveryDate": "2026-10-25T00:40",
+    "replaceSerial": "",
+    "replaceProduct": "",
+    "replaceType": "",
+    "replaceLocation": "",
+    "completed": false,
+    "deviceUndo": [
+      {
+        "op": "restore",
+        "id": "dev_1792862466956",
+        "serialNumber": "KY-2023-011",
+        "values": {
+          "location": "",
+          "warranty": "2027-11-25"
+        }
+      }
+    ],
+    "id": "rec_1792878109654",
+    "createdAt": "2026-10-24T21:41:49.654Z",
+    "fullRecoveryDate": "",
+    "defectAct": "efefe",
+    "repairContract": "ctr_1792877396820",
+    "completedAt": null,
+    "newDeviceSerial": "",
+    "newDeviceType": ""
+  }
+]

@@ -452,6 +452,10 @@
   const userRoleDisplay = document.getElementById('userRoleDisplay');
   const logoutBtn = document.getElementById('logoutBtn');
   const themeToggle = document.getElementById('themeToggle');
+  const themeMenu = document.getElementById('themeMenu');
+  const themeMenuItems = themeMenu
+    ? [...themeMenu.querySelectorAll('.theme-menu-item')]
+    : [];
 
   function updateToggleButton() {
     if (isPanelExpanded)
@@ -467,6 +471,11 @@
     document.body.classList.toggle('panel-expanded', isPanelExpanded);
     updateToggleButton();
     addNavSection.style.display = isPanelExpanded ? 'block' : 'none';
+    positionNavIndicator();
+    // панель меняет ширину с CSS-переходом (0.3s) — пересчитываем каплю
+    // после окончания анимации, иначе она застрянет на старой ширине
+    clearTimeout(togglePanel._recalcT);
+    togglePanel._recalcT = setTimeout(() => positionNavIndicator(), 350);
   }
   togglePanelBtn.addEventListener('click', togglePanel);
 
@@ -481,6 +490,9 @@
     else
       icon.innerHTML =
         '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+    themeMenuItems.forEach(item =>
+      item.classList.toggle('active', item.dataset.themeValue === theme)
+    );
   }
 
   function updateUserUI() {
@@ -769,9 +781,56 @@
     });
   });
 
-  themeToggle.addEventListener('click', () =>
-    applyTheme(currentTheme === 'dark' ? 'light' : 'dark')
-  );
+  themeToggle.addEventListener('click', e => {
+    e.stopPropagation();
+    if (themeMenu.classList.contains('open')) closeThemeMenu();
+    else openThemeMenu();
+  });
+  themeMenuItems.forEach(item => {
+    item.addEventListener('click', () => {
+      applyTheme(item.dataset.themeValue);
+      closeThemeMenu();
+    });
+  });
+  // Меню отрисовано вне .side-panel (у панели overflow:hidden и backdrop-filter,
+  // из-за которого fixed-потомок позиционировался бы относительно панели), поэтому
+  // позиционируем его по координатам кнопки в момент открытия и при движениях.
+  function positionThemeMenu() {
+    const r = themeToggle.getBoundingClientRect();
+    const mw = themeMenu.offsetWidth;
+    const mh = themeMenu.offsetHeight;
+    let left = r.right - mw;
+    if (left < 8) left = r.left;
+    const spaceBelow = window.innerHeight - r.bottom;
+    let top = spaceBelow >= mh ? r.bottom + 4 : r.top - mh - 4;
+    if (top < 8) top = r.bottom + 4;
+    themeMenu.style.left = Math.max(8, left) + 'px';
+    themeMenu.style.top = top + 'px';
+  }
+  function openThemeMenu() {
+    themeMenu.classList.add('open');
+    themeToggle.setAttribute('aria-expanded', 'true');
+    positionThemeMenu();
+  }
+  function closeThemeMenu() {
+    themeMenu.classList.remove('open');
+    themeToggle.setAttribute('aria-expanded', 'false');
+  }
+  document.addEventListener('click', e => {
+    if (
+      themeMenu.classList.contains('open') &&
+      !e.target.closest('#themeMenu') &&
+      !e.target.closest('#themeToggle')
+    )
+      closeThemeMenu();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && themeMenu.classList.contains('open'))
+      closeThemeMenu();
+  });
+  window.addEventListener('resize', () => {
+    if (themeMenu.classList.contains('open')) positionThemeMenu();
+  });
   logoutBtn.addEventListener('click', e => {
     e.stopPropagation();
     logout();
@@ -787,7 +846,9 @@
   }
 
   // Плавная смена страниц: кроссфейд всего экрана убран (воспринимался как
-  // «затухание»). «Живость» дают CSS-анимации pageContentIn/cardPop/rowIn.
+  // «затухание»). «Живость» дают CSS-анимации cardPop/rowIn. opacity в
+  // анимациях не используется намеренно: иначе во время перехода у плиток
+  // с backdrop-filter блюр «включается» скачком в конце анимации.
   function switchPage(fn) {
     fn();
   }
@@ -809,8 +870,68 @@
     scroller.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
   }
 
-  function renderNavMenu() {
+  function ensureNavIndicator() {
+    let ind = navMenu.querySelector('.nav-indicator');
+    if (!ind) {
+      ind = document.createElement('div');
+      ind.className = 'nav-indicator';
+      ind.setAttribute('aria-hidden', 'true');
+    }
+    return ind;
+  }
+
+  // fromPos: { top, height, left } — стартовая позиция для плавного перелёта капли.
+  // Без fromPos индикатор мгновенно встаёт на активный пункт.
+  function positionNavIndicator(fromPos) {
+    const active = navMenu.querySelector('.nav-link.active');
+    const li = active && active.closest('.nav-item');
+    if (!li) return;
+    const ind = ensureNavIndicator();
+    const toTop = li.offsetTop;
+    const toHeight = li.offsetHeight;
+    // Развёрнутая панель: широкая капля 220px с отступом 10px слева.
+    // Свёрнутая: капля 35px, прижатая к левому краю (left: 7px).
+    const indWidth = isPanelExpanded ? 220 : 35;
+    const toLeft = isPanelExpanded ? 10 : 7;
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    if (fromPos && !reduceMotion) {
+      ind.classList.add('moving');
+      ind.style.transition = 'none';
+      ind.style.top = fromPos.top + 'px';
+      ind.style.height = fromPos.height + 'px';
+      if (fromPos.left != null) ind.style.left = fromPos.left + 'px';
+      ind.offsetHeight; // принудительный reflow: фиксируем стартовую позицию
+      ind.style.transition = '';
+      requestAnimationFrame(() => {
+        ind.style.top = toTop + 'px';
+        ind.style.height = toHeight + 'px';
+        ind.style.left = toLeft + 'px';
+        ind.style.width = indWidth + 'px';
+      });
+      clearTimeout(ind._settleT);
+      ind._settleT = setTimeout(() => {
+        ind.classList.remove('moving');
+        ind.classList.add('settled');
+        setTimeout(() => ind.classList.remove('settled'), 450);
+      }, 540);
+    } else {
+      ind.classList.remove('moving', 'settled');
+      ind.style.transition = 'none';
+      ind.style.top = toTop + 'px';
+      ind.style.height = toHeight + 'px';
+      ind.style.left = toLeft + 'px';
+      ind.style.width = indWidth + 'px';
+      ind.offsetHeight;
+      ind.style.transition = '';
+    }
+  }
+
+  function renderNavMenu(fromPos) {
+    const indicator = ensureNavIndicator();
     navMenu.innerHTML = '';
+    navMenu.appendChild(indicator);
     const visibleItems = navItems.filter(item => {
       if (item.id === 'instructions' || item.id === 'all_devices') return true;
       if (item.adminOnly && currentUserRole !== 'admin') return false;
@@ -842,8 +963,19 @@
         `<span>${escapeHtml(item.label)}</span>`;
       if (!isPanelExpanded) button.title = item.label;
       button.addEventListener('click', () => {
+        const indicator = navMenu.querySelector('.nav-indicator');
+        const fromPos =
+          indicator && indicator.style.top
+            ? {
+                top: parseFloat(indicator.style.top),
+                height: indicator.offsetHeight,
+                left: indicator.style.left
+                  ? parseFloat(indicator.style.left)
+                  : null,
+              }
+            : null;
         activeNavId = item.id;
-        renderNavMenu();
+        renderNavMenu(fromPos);
         switchPage(() => {
           document
             .querySelectorAll('.page-content')
@@ -886,6 +1018,7 @@
       li.appendChild(button);
       navMenu.appendChild(li);
     });
+    positionNavIndicator(fromPos);
   }
 
   async function deleteNavItem(navId) {
@@ -4814,7 +4947,193 @@
   }
 
   const instructionsContent = {
-    user_guide: `<div class="instructions-content"><h1><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg> Руководство пользователя</h1><h2><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Вход в систему</h2><p>Откройте браузер и перейдите по адресу <strong>http://localhost:3000</strong>.</p><p>Введите логин и пароль. Учётные данные по умолчанию:</p><ul><li><strong>Администратор:</strong> admin / admin123</li><li><strong>Пользователь:</strong> user / user123</li></ul><h2><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg> Добавление записи</h2><p>Нажмите кнопку <strong>«Добавить запись»</strong>. Выберите статус: Информация, Перемещение или Неисправность.</p><h2><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg> Решение по неисправности</h2><p>У заявки со статусом Неисправность есть кнопка <strong>«Решение ▼»</strong> с выбором: Ремонт, Замена, Архив.</p><p>У заявки со статусом Ремонт — кнопка «Решение ▼» с выбором: Выполнено, Замена, Архив.</p><p>У заявки со статусом Замена — кнопка «Выполнено» для перевода в Замена (выполнено).</p></div>`,
+    user_guide: `<div class="instructions-content">
+<h1>Руководство пользователя</h1>
+<p>Программа предназначена для ведения электронного журнала заявок на технику: неисправности, перемещения, информация, а также справочника устройств, договоров и статистики.</p>
+
+<h2>1. Вход в систему</h2>
+<p>При запуске программы открывается окно входа с двумя вкладками.</p>
+<h3>Вкладка «Вход»</h3>
+<ol>
+<li>В поле <strong>Логин</strong> введите имя пользователя.</li>
+<li>В поле <strong>Пароль</strong> введите пароль.</li>
+<li>Нажмите кнопку <strong>«Войти»</strong>.</li>
+</ol>
+<h3>Вкладка «Регистрация»</h3>
+<ol>
+<li>Придумайте <strong>Логин</strong> — не короче 3 символов.</li>
+<li>Придумайте <strong>Пароль</strong> — не короче 4 символов.</li>
+<li>Повторите пароль в поле <strong>Подтвердите пароль</strong>.</li>
+<li>Нажмите кнопку <strong>«Зарегистрироваться»</strong>.</li>
+<li>После сообщения «Регистрация успешна!» программа сама переведёт вас ко входу — войдите с новым логином и паролем.</li>
+</ol>
+<p><strong>Выход из системы.</strong> Нажмите кнопку <strong>«Выйти»</strong> внизу боковой панели. При следующем запуске вход восстанавливается автоматически.</p>
+
+<h2>2. Главное окно программы</h2>
+<p>Рабочее окно состоит из боковой панели слева и рабочей области по центру.</p>
+<h3>Боковая панель</h3>
+<ul>
+<li><strong>Логотип</strong> и <strong>кнопка сворачивания</strong> — вверху панели.</li>
+<li><strong>Меню разделов</strong> — список страниц программы.</li>
+<li>Кнопка <strong>«+ Создать таблицу»</strong> — для создания собственного раздела (см. раздел 7).</li>
+<li>Внизу панели: <strong>ваше имя и роль</strong> (Админ / Пользователь), кнопка <strong>резервной копии</strong>, кнопка <strong>темы</strong> (тёмная / светлая) и кнопка <strong>«Выйти»</strong>.</li>
+</ul>
+<h3>Разделы меню</h3>
+<ul>
+<li><strong>Главная</strong> — электронный журнал заявок: создание, редактирование, выполнение, удаление.</li>
+<li><strong>Вся техника</strong> — справочник всех устройств.</li>
+<li><strong>Контракты</strong> — «Договорная база»: договоры и сроки гарантии.</li>
+<li><strong>Статистика</strong> — сводные цифры по заявкам и контроль гарантийных сроков.</li>
+<li><strong>Инструкции</strong> — встроенная справка: вкладки «Для пользователя», «Для администратора», «Для разработчика». Вкладки для администратора и разработчика видны только администратору.</li>
+<li><strong>Свои таблицы</strong> — дополнительные разделы, созданные через кнопку «+ Создать таблицу».</li>
+</ul>
+<h2>3. Раздел «Заявки» (Главная)</h2>
+<p>В таблице хранятся все заявки. Колонки таблицы: <strong>Дата и время · Пользователь · № Заявки · Важность · Статус · Серийный номер · Изделие · Тип техники · Расположение · Описание · Действия</strong>.</p>
+<p>Над таблицей расположены кнопки <strong>«Добавить запись»</strong> и <strong>«Экспорт CSV»</strong>, а также строка фильтров.</p>
+<h3>3.1. Создание заявки</h3>
+<p>Нажмите кнопку <strong>«Добавить запись»</strong>. В открывшемся окне:</p>
+<ul>
+<li><strong>№ Заявки</strong>, <strong>Пользователь</strong> и <strong>Дата и время</strong> заполняются автоматически — менять их не нужно.</li>
+<li><strong>Статус</strong> — обязательно выбрать: «Информация», «Перемещение» или «Неисправность».</li>
+<li><strong>Важность</strong> — по умолчанию «2 - Средняя»; можно выбрать «1 - Низкая» или «3 - Высокая».</li>
+<li><strong>Серийный номер</strong> — номер устройства; при вводе программа подсказывает варианты.</li>
+<li><strong>Изделие</strong> — выбирается из списка.</li>
+<li><strong>Тип техники</strong>, <strong>Расположение</strong>, <strong>Описание</strong> — текстовые поля.</li>
+</ul>
+<p>Поля со звёздочкой — обязательные. Часть полей появляется только после выбора статуса. Если обязательное поле не заполнено, программа выделит его красной рамкой и покажет сообщение «Заполните обязательные поля (выделены красным)».</p>
+<h4>Что обязательно заполнять в зависимости от статуса</h4>
+<ul>
+<li><strong>Информация</strong> — заявка-сообщение, специальных обязательных полей нет. Если серийный номер указан и он есть в базе «Вся техника», надо выбрать <strong>Изделие</strong>; если номера в базе нет — изделие выбирать нельзя.</li>
+<li><strong>Перемещение</strong> — обязательны <strong>Серийный номер</strong>, <strong>Тип техники</strong> и <strong>Новое расположение</strong> (поле появляется при выборе статуса). Изделие обязательно, только если серийный номер есть в базе.</li>
+<li><strong>Неисправность</strong> — обязательны: <strong>Дата и время обнаружения</strong>, <strong>Серийный номер</strong> (должен быть в базе), <strong>Изделие</strong>, <strong>Тип техники</strong>, <strong>Расположение</strong> и <strong>Описание</strong>.</li>
+</ul>
+<p>Дополнительные поля неисправности:</p>
+<ul>
+<li><strong>Где произошла поломка</strong> — заполняется автоматически.</li>
+<li><strong>Дата и время оперативного восстановления</strong> — необязательное поле.</li>
+<li>Блок <strong>«Выдано на подмену»</strong> — если на время ремонта выдано подменное устройство: его серийный номер, изделие, тип техники и расположение (все необязательные).</li>
+</ul>
+<p>В конце нажмите <strong>«Добавить запись»</strong> — появится уведомление «Запись успешно добавлена».</p>
+<p><strong>Важно про базу.</strong> «База» — это раздел «Вся техника». Заявку со статусом «Неисправность» можно создать только по устройству, которое уже внесено в базу.</p>
+<h3>3.2. Выполнение заявки и смена статуса</h3>
+<p>В колонке «Действия» у заявки могут быть кнопки:</p>
+<ul>
+<li><strong>«Решение ▼»</strong> — список дальнейших действий по заявке;</li>
+<li><strong>✓</strong> (галочка «Выполнено») — отметить заявку выполненной;</li>
+<li><strong>✏️</strong> (карандаш) — редактирование заявки;</li>
+<li><strong>🗑</strong> (корзина) — удаление заявки.</li>
+</ul>
+<p>Статусы заявок: <strong>Информация</strong>, <strong>Перемещение</strong>, <strong>Неисправность</strong>, <strong>Ремонт</strong>, <strong>Замена</strong>, <strong>Архив</strong>, а также «Ремонт (выполнено)» и «Замена (выполнено)».</p>
+<h4>Как движется заявка</h4>
+<ul>
+<li>Заявки <strong>«Информация»</strong> и <strong>«Перемещение»</strong> считаются выполненными сразу после создания — их статус изменить нельзя, в строке видна зелёная галочка и дата выполнения.</li>
+<li><strong>Неисправность</strong> — нажмите «Решение ▼» и выберите: <strong>Ремонт</strong>, <strong>Замена</strong> или <strong>Архив</strong>.</li>
+<li><strong>Ремонт</strong> — нажмите «Решение ▼» и выберите: <strong>Выполнено</strong>, <strong>Замена</strong> или <strong>Архив</strong>.</li>
+<li><strong>Замена</strong> — завершается кнопкой-галочкой <strong>✓ «Выполнено»</strong>.</li>
+</ul>
+<p>При выборе действия в «Решение ▼» откроется окно редактирования:</p>
+<ul>
+<li><strong>Ремонт:</strong> обязательно заполните <strong>Дефектовочную ведомость</strong> (поле помечено звёздочкой). По желанию выберите <strong>Контракт на СО</strong> и нажмите «Сохранить изменения».</li>
+<li><strong>Ремонт → Выполнено:</strong> дефектовочная ведомость обязательна; <strong>Дата и время полного восстановления</strong> подставляются автоматически (их можно изменить).</li>
+<li><strong>Замена:</strong> заполните дефектовочную ведомость, при необходимости укажите <strong>«Куда поставили подменное»</strong> и сохраните.</li>
+<li><strong>Замена → Выполнено (галочка):</strong> заполните блок <strong>«Новое устройство»</strong> — все поля обязательные: <strong>Серийный номер</strong> (должен быть в базе «Вся техника»), <strong>Тип техники</strong>, <strong>Реквизиты СП</strong>, <strong>Реквизиты ЛСИ</strong>.</li>
+<li><strong>Архив:</strong> сохраните открывшееся окно — заявка перейдёт в архив.</li>
+</ul>
+
+<h3>3.3. Редактирование заявки</h3>
+<p>Нажмите кнопку <strong>✏️</strong> — откроется окно редактирования.</p>
+<ul>
+<li>Можно изменить <strong>Важность</strong>, <strong>Серийный номер</strong>, <strong>Изделие</strong>, <strong>Тип техники</strong>, <strong>Расположение</strong>, <strong>Описание</strong> и другие поля заявки.</li>
+<li>У заявок «Информация» и «Перемещение» статус изменить нельзя — программа сообщит об этом.</li>
+<li>При смене серийного номера программа сама обновит расположение старого и нового устройств.</li>
+<li>По завершении нажмите <strong>«Сохранить изменения»</strong> — появится уведомление «Изменения сохранены».</li>
+</ul>
+
+<h3>3.4. Удаление заявки</h3>
+<ol>
+<li>Нажмите кнопку <strong>🗑</strong> в строке заявки.</li>
+<li>Подтвердите вопрос «Удалить?».</li>
+<li>Заявка удаляется без возможности восстановления; связанные изменения данных устройств откатываются автоматически.</li>
+</ol>
+
+<h3>3.5. Поиск и фильтры</h3>
+<ul>
+<li>Фильтры: <strong>Важность</strong>, <strong>Изделие</strong>, <strong>Статус</strong>, <strong>Пользователь</strong>, а также текстовые поля <strong>Тип техники</strong>, <strong>Расположение</strong> и <strong>Серийный номер</strong>.</li>
+<li>Справа виден счётчик найденных записей, кнопка <strong>«Сбросить»</strong> очищает все фильтры.</li>
+<li>Кнопка <strong>«Экспорт CSV»</strong> выгружает таблицу заявок в файл для Excel — с учётом активных фильтров.</li>
+</ul>
+<h2>4. Раздел «Вся техника»</h2>
+<p>Справочник устройств, внесённых в базу. Колонки: <strong>Изделие, Устройство, Серийный номер, Основание поставки, Реквизиты СП, Реквизиты ЛСИ, Расположение, Характеристики, Примечание, Дата добавления</strong>.</p>
+<ul>
+<li><strong>Карточка устройства.</strong> Нажмите на <strong>серийный номер</strong> (синяя ссылка) — откроется окно с полными данными устройства и лентой событий по нему (все заявки и изменения статусов).</li>
+<li><strong>Экспорт, импорт, акт.</strong> Кнопки <strong>«Экспорт CSV»</strong> (выгрузка списка в файл), <strong>«Импорт CSV»</strong> (загрузка устройств из файла) и <strong>«Акт»</strong> (документ для печати).</li>
+<li><strong>Выбор устройств.</strong> Отметьте галочками нужные строки в первом столбце — счётчик покажет «Выбрано: N», и экспорт/акт будут только по выбранным. Кнопка <strong>«Снять выбор»</strong> убирает все отметки.</li>
+<li><strong>Фильтры</strong> над таблицей: по <strong>изделию</strong>, <strong>устройству</strong>, <strong>серийному номеру</strong>, <strong>расположению</strong>, <strong>основанию поставки</strong>, <strong>реквизитам СП</strong> и <strong>ЛСИ</strong>.</li>
+</ul>
+<p><strong>Администратору:</strong> кнопка <strong>«Добавить устройство»</strong>, а также карандаш <strong>✏️</strong> и корзина <strong>🗑</strong> в строке — для добавления, изменения и удаления устройств. Обязательные поля: <strong>Изделие</strong>, <strong>Устройство</strong>, <strong>Серийный номер</strong>, <strong>Основание поставки</strong>, <strong>Реквизиты СП</strong>, <strong>Реквизиты ЛСИ</strong>. Необязательные: <strong>Контракт поставки</strong>, <strong>Расположение</strong>, <strong>Характеристики</strong>, <strong>Гарантия до</strong>, <strong>Примечание</strong>.</p>
+
+<h2>5. Раздел «Контракты»</h2>
+<p>Здесь показан список договоров («Договорная база»). Колонки: <strong>№, Дата заключения, Номер контракта, Реквизиты нашего входящего, Вид работ, Изделия, Краткое наименование, Срок гарантии, Дата акта сдачи-приёмки, Гарантия до</strong>.</p>
+<ul>
+<li>Если указаны срок гарантии и дата подписания акта, дата окончания гарантии вычисляется автоматически.</li>
+<li><strong>Администратору:</strong> кнопка <strong>«Добавить контракт»</strong> и кнопки <strong>✏️</strong>/<strong>🗑</strong> в строке. Обязательные поля договора: <strong>Краткое наименование</strong>, <strong>Дата заключения</strong>, <strong>Номер контракта</strong>. Необязательные: <strong>Реквизиты нашего входящего</strong>, <strong>Вид работ</strong> (Сервис / Доработка / Поставка), <strong>Изделия</strong>, <strong>Срок гарантии</strong>, <strong>Дата акта сдачи-приёмки</strong>.</li>
+</ul>
+
+<h2>6. Раздел «Статистика»</h2>
+<ul>
+<li><strong>Статистика по статусам</strong> — сколько заявок в каждом статусе, сколько выполнено и сколько в работе.</li>
+<li><strong>Статистика по пользователям</strong> — сколько заявок создал каждый пользователь и процент выполнения.</li>
+<li><strong>Контроль сроков</strong> — устройства и даты окончания гарантии.</li>
+</ul>
+<h2>7. Свои таблицы («+ Создать таблицу»)</h2>
+<p>Программа позволяет создавать собственные разделы с таблицами — например, для учёта своих задач.</p>
+<ol>
+<li>Нажмите кнопку <strong>«+ Создать таблицу»</strong> в боковой панели.</li>
+<li>Введите <strong>Название</strong> и выберите <strong>иконку</strong> раздела.</li>
+<li>На вкладке <strong>«Настройка колонок таблицы»</strong> добавьте нужные колонки (обязательно хотя бы одну).</li>
+<li>На вкладке <strong>«Настройка полей формы»</strong> настройте поля для ввода данных: тип (<strong>Текст</strong> / <strong>Список</strong> / <strong>Много текста</strong>), признак <strong>«Обязательное»</strong> и подсказки.</li>
+<li>На вкладке <strong>«Настройка фильтров»</strong> отметьте колонки, по которым нужен поиск.</li>
+<li>Нажмите <strong>«Создать таблицу»</strong> — новый раздел появится в меню.</li>
+</ol>
+<p>Записи добавляют кнопкой <strong>«Добавить запись»</strong>, строки редактируют карандашом <strong>✏️</strong> и удаляют корзиной <strong>🗑</strong>. Кнопка <strong>«Экспорт CSV»</strong> выгружает таблицу в файл.</p>
+<p>Удалить таблицу может сам создатель или администратор. Чужие таблицы удалить нельзя — программа сообщит «Вы можете удалять только свои таблицы».</p>
+
+<h2>8. Полезные кнопки</h2>
+<ul>
+<li><strong>Резервная копия</strong> — создаёт копию всех данных вручную (появится уведомление «Резервная копия создана»). Программа также делает резервные копии автоматически каждый день и хранит их 30 дней.</li>
+<li><strong>Тема</strong> — переключение тёмной и светлой темы оформления.</li>
+<li><strong>Инструкции</strong> — вкладка «Для пользователя» доступна всем, вкладки «Для администратора» и «Для разработчика» доступны администратору.</li>
+</ul>
+
+<h2>9. Сообщения программы: что делать</h2>
+<p>Программа сообщает о проблеме всплывающим окном и выделяет проблемные поля красной рамкой.</p>
+<ul>
+<li><strong>«Заполните все поля»</strong> — пропущено поле при входе или регистрации.</li>
+<li><strong>«Пользователь не найден»</strong> — такого логина нет: проверьте логин или зарегистрируйтесь.</li>
+<li><strong>«Неверный пароль»</strong> — пароль введён неправильно.</li>
+<li><strong>«Логин не менее 3 символов»</strong> — логин слишком короткий.</li>
+<li><strong>«Пароль не менее 4 символов»</strong> — пароль слишком короткий.</li>
+<li><strong>«Пароли не совпадают»</strong> — повтор пароля отличается от основного пароля.</li>
+<li><strong>«Выберите статус»</strong> — не выбран статус при создании заявки.</li>
+<li><strong>«Заполните обязательные поля (выделены красным)»</strong> — заполните поля с красной рамкой.</li>
+<li><strong>«Поле “…” обязательно»</strong> — пропущено обязательное поле при работе со своей таблицей.</li>
+<li><strong>«Серийный номер “…” не найден в базе.»</strong> — для неисправности устройство должно быть внесено в «Вся техника».</li>
+<li><strong>«Серийный номер “…” есть в базе (изделие “…”). Выберите изделие.»</strong> — выберите изделие из списка.</li>
+<li><strong>«Серийный номер “…” принадлежит изделию “…”, а не “…”»</strong> — выбранное изделие не совпадает с базой.</li>
+<li><strong>«…Для устройств не из базы изделие не выбирается»</strong> — серийного номера нет в базе, изделие для него заполнять нельзя.</li>
+<li><strong>«Заполните дефектовочную ведомость»</strong> — при переводе в ремонт или замену ведомость не заполнена.</li>
+<li><strong>«Серийный номер “…” не найден в базе устройств!»</strong> — новое устройство для замены должно уже быть в базе.</li>
+<li><strong>«Статус “…” можно изменить только на “…”»</strong> — статус «Информации» и «Перемещения» менять нельзя.</li>
+<li><strong>«Нет данных» / «Нет устройств»</strong> — в разделе пока нет записей.</li>
+</ul>
+<p>Успешные действия подтверждаются зелёными уведомлениями: «Запись успешно добавлена», «Изменения сохранены», «Заявка отмечена как выполненная», «Контракт добавлен», «Устройство успешно добавлено», «Резервная копия создана».</p>
+
+<h2>Советы</h2>
+<ul>
+<li>Внимательно проверяйте <strong>серийный номер</strong> — к нему привязаны устройства и статусы заявок.</li>
+<li>Если закрыть окно кнопкой «Отмена» или крестиком, введённые данные не сохранятся.</li>
+<li>Длинный текст в ячейках таблицы ужимается в одну строку — полный текст виден при наведении указателя.</li>
+</ul></div>`,
     admin_guide: `<div class="instructions-content"><h1><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg> Руководство администратора</h1><h2><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg> Вся техника</h2><p>Добавление, редактирование, удаление устройств. Импорт/экспорт CSV, печать акта.</p><h2><svg class="icon" aria-hidden="true"><use href="#i-bar-chart"/></svg> Статистика</h2><p>По изделиям, статусам, пользователям. Контроль гарантийных сроков.</p></div>`,
     dev_guide: `<div class="instructions-content"><h1><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg> Руководство разработчика</h1><p>Стек: ванильный JS (SPA) + Node.js. Данные в JSON-файлах.</p></div>`,
   };

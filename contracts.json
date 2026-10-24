@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "shortName": "342",
+    "signDate": "2026-10-25",
+    "contractNumber": "435",
+    "incomingRequisites": "",
+    "workType": "Сервис",
+    "products": "",
+    "warrantyMonths": 13,
+    "actDate": "2026-10-25",
+    "createdBy": "admin",
+    "id": "ctr_1792877396820",
+    "createdAt": "2026-10-24T21:29:56.820Z",
+    "updatedBy": "admin"
+  },
+  {
+    "shortName": "11111",
+    "signDate": "2026-10-25",
+    "contractNumber": "1111",
+    "incomingRequisites": "11111",
+    "workType": "Сервис",
+    "products": "",
+    "warrantyMonths": 20,
+    "actDate": "2026-10-25",
+    "createdBy": "admin",
+    "id": "ctr_1792879867813",
+    "createdAt": "2026-10-24T22:11:07.813Z"
+  }
+]

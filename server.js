@@ -232,7 +232,8 @@ function contractWarrantyEnd(c) {
 // При изменении контракта пересчитывает гарантию у связанных с ним устройств:
 //  - устройства, привязанные через contractId (контракт поставки);
 //  - устройства, отремонтированные по этому контракту (запись repairContract
-//    в заявках со статусом repair / repair_done).
+//    в заявках — независимо от текущего статуса заявки, т.к. заявку могли
+//    перевести в архив или закрыть, но факт ремонта по контракту остался).
 // Обновляются только те warranty, которые совпадают со старым расчётным
 // значением контракта (или пусты) — «ручные» гарантии не затираются.
 function syncDevicesWarrantyForContract(oldContract, newContract) {
@@ -254,12 +255,7 @@ function syncDevicesWarrantyForContract(oldContract, newContract) {
     const records = readJSON(RECORDS_FILE);
     const repairedSerials = new Set();
     records.forEach(r => {
-      if (
-        r &&
-        r.repairContract === newContract.id &&
-        (r.status === 'repair' || r.status === 'repair_done') &&
-        r.serialNumber
-      ) {
+      if (r && r.repairContract === newContract.id && r.serialNumber) {
         repairedSerials.add(r.serialNumber);
       }
     });
@@ -273,7 +269,9 @@ function syncDevicesWarrantyForContract(oldContract, newContract) {
       });
     }
     if (changed) writeJSON(DEVICES_FILE, devices);
-  } catch (e) {}
+  } catch (e) {
+    console.error('[syncDevicesWarrantyForContract]', e);
+  }
 }
 
 function paginateAndFilter(data, query) {

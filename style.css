@@ -259,10 +259,12 @@ body.panel-expanded {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+  position: relative;
 }
 .nav-item {
   margin-bottom: 0.2rem;
   position: relative;
+  z-index: 1;
 }
 
 .nav-link {
@@ -307,36 +309,60 @@ body.panel-expanded {
   stroke: var(--accent-hover);
 }
 .nav-link.active {
-  background: rgba(124, 92, 252, 0.15);
   color: var(--text-primary);
   font-weight: 600;
+}
+.side-panel .nav-link.active:hover {
+  background: none;
 }
 .nav-link.active svg {
   stroke: var(--accent);
 }
-/* Активный пункт меню: плавно выезжающий акцентный индикатор слева */
-.nav-link {
-  position: relative;
-}
-.nav-link::before {
-  content: '';
+
+/* Жидкая «капля» подсветки активного раздела: перетекает из одного пункта в другой */
+.nav-indicator {
   position: absolute;
-  left: 4px;
-  top: 50%;
-  width: 3px;
-  height: 56%;
-  border-radius: 2px;
-  background: var(--accent);
-  transform: translateY(-50%) scaleY(0);
-  transform-origin: center;
-  opacity: 0.9;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -2px 6px rgba(124, 92, 252, 0.2);
+  transition:
+    top 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.35s ease,
+    border-radius 0.5s ease;
+  will-change: top, height, left;
 }
-.side-panel:not(.expanded) .nav-link::before {
-  left: 2px;
+/* В полёте капля округляется (жидкое натяжение), при приземлении «всплёскивается» */
+.nav-indicator.moving {
+  border-radius: 16px;
 }
-.nav-link.active::before {
-  transform: translateY(-50%) scaleY(1);
+.nav-indicator.settled {
+  animation: navSettle 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes navSettle {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-indicator {
+    transition: none;
+    animation: none;
+  }
 }
 
 .delete-nav-btn {
@@ -385,11 +411,8 @@ body.panel-expanded {
 
 .add-nav-btn {
   padding: 0.45rem 0.6rem;
-  background: linear-gradient(
-    180deg,
-    rgba(124, 92, 252, 0.35),
-    rgba(124, 92, 252, 0.16)
-  );
+  /* Полностью прозрачная кнопка: ни заливки, ни blur-«окна» — только текст */
+  background: transparent;
   color: white;
   border: none;
   border-radius: 8px;
@@ -399,18 +422,11 @@ body.panel-expanded {
   white-space: nowrap;
   width: 100%;
   transition: all 0.3s;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-  backdrop-filter: blur(10px) saturate(140%);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 .add-nav-btn:hover {
-  background: linear-gradient(
-    180deg,
-    rgba(124, 92, 252, 0.5),
-    rgba(124, 92, 252, 0.28)
-  );
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: var(--shadow);
+  /* Даже при наведении никаких подложек и теней — только лёгкий подъём */
+  transform: translateY(-2px);
 }
 
 .panel-footer {
@@ -745,12 +761,28 @@ h2 {
   backdrop-filter: blur(10px) saturate(140%);
 }
 .submit-btn:hover {
-  background: linear-gradient(
-    180deg,
-    rgba(124, 92, 252, 0.5),
-    rgba(124, 92, 252, 0.28)
-  );
-  transform: translateY(-2px) scale(1.04);
+  /* без scale(): масштабирование текста вызывает «скачущий» шрифт */
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+/* Кнопки «Добавить …» в стиле выделенного активного раздела:
+   стеклянная подложка с акцентной «каплёй» внутри */
+.section-add-btn {
+  position: relative;
+  padding: 0.55rem 1.2rem;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 600;
+  border: 1px solid rgba(124, 92, 252, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -2px 6px rgba(124, 92, 252, 0.22);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+}
+.section-add-btn:hover {
+  transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
 
@@ -1483,7 +1515,8 @@ textarea:focus-visible {
     rgba(124, 92, 252, 0.55),
     rgba(124, 92, 252, 0.3)
   );
-  transform: translateY(-2px) scale(1.04);
+  /* без scale(): масштабирование текста вызывает «скачущий» шрифт */
+  transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
 
@@ -1659,13 +1692,13 @@ textarea:focus-visible {
   flex: 1;
   gap: 1rem;
 }
-/* Переход между страницами: плавное проявление. Только opacity — сдвиг
-   (translateY) на самом .page-content влиял на scrollIntoView: цель скролла
-   считалась по смещённому положению, и после входа оставался отступ (нужно
-   было доскролливать вверх). Движение дают cardPop/rowIn. */
-.page-content.active {
-  animation: pageContentIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
+/* Переход между страницами: движение обеспечивают cardPop/rowIn.
+   НЕ анимируем opacity ни на .page-content, ни на плитках: у
+   .content-card/.stat-card есть backdrop-filter, а при opacity < 1
+   Chromium откладывает применение блюра до конца анимации — стекло
+   «включается» скачком. Появление плиток — только transform.
+   Сдвиг (translateY) на самом .page-content не используем: он влияет
+   на scrollIntoView (цель скролла считалась по смещённому положению). */
 .page-content.active > .content-card {
   animation: cardPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
@@ -1675,21 +1708,11 @@ textarea:focus-visible {
 .page-content.active > .content-card:nth-child(3) {
   animation-delay: 0.1s;
 }
-@keyframes pageContentIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
 @keyframes cardPop {
   from {
-    opacity: 0;
     transform: translateY(14px) scale(0.985);
   }
   to {
-    opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
@@ -1968,7 +1991,8 @@ tbody tr {
 .export-btn:hover {
   background: rgba(46, 213, 115, 0.28);
   color: white;
-  transform: translateY(-2px) scale(1.04);
+  /* без scale(): масштабирование текста вызывает «скачущий» шрифт */
+  transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
 .export-btn.import-btn {
@@ -1979,7 +2003,8 @@ tbody tr {
 .export-btn.import-btn:hover {
   background: rgba(255, 165, 2, 0.3);
   color: white;
-  transform: translateY(-2px) scale(1.04);
+  /* без scale(): масштабирование текста вызывает «скачущий» шрифт */
+  transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
 .export-btn.act-btn {
@@ -1990,7 +2015,8 @@ tbody tr {
 .export-btn.act-btn:hover {
   background: rgba(124, 92, 252, 0.32);
   color: white;
-  transform: translateY(-2px) scale(1.04);
+  /* без scale(): масштабирование текста вызывает «скачущий» шрифт */
+  transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
 /* В светлой теме прозрачные заливки усиливаем до читаемых */
@@ -2007,7 +2033,6 @@ tbody tr {
   color: white;
 }
 [data-theme='light'] .submit-btn,
-[data-theme='light'] .add-nav-btn,
 [data-theme='light'] .modal-save-btn {
   background: linear-gradient(
     180deg,
@@ -2015,6 +2040,27 @@ tbody tr {
     rgba(108, 92, 231, 0.56)
   );
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+/* В светлой теме кнопка «Добавить …» сохраняет стиль активного раздела */
+[data-theme='light'] .section-add-btn {
+  background: rgba(108, 92, 231, 0.1);
+  border-color: rgba(108, 92, 231, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 6px rgba(108, 92, 231, 0.18);
+}
+[data-theme='light'] .section-add-btn:hover {
+  background: rgba(108, 92, 231, 0.18);
+  border-color: var(--accent);
+}
+/* В светлой теме прозрачная кнопка требует тёмного текста */
+[data-theme='light'] .add-nav-btn {
+  background: transparent;
+  color: rgba(26, 26, 46, 0.82);
+  text-shadow: none;
+}
+[data-theme='light'] .add-nav-btn:hover {
+  transform: translateY(-2px);
 }
 
 .admin-only-btn.hidden {
@@ -2802,7 +2848,7 @@ tbody tr.row-selected {
     opacity: 0;
   }
 }
-/* Тактильное нажатие: кнопка чуть «вдавливается» */
+/* Тактильное нажатие: кнопка чуть «вдавливается» (без scale — шрифт не скачет) */
 .submit-btn:active,
 .modal-save-btn:active,
 .add-nav-btn:active,
@@ -2810,7 +2856,7 @@ tbody tr.row-selected {
 .nav-link:active,
 .theme-toggle:active,
 .toggle-panel-btn:active {
-  transform: translateY(1px) scale(0.97);
+  transform: translateY(1px);
 }
 /* Плавный уход загрузочного экрана */
 .loading-screen {
@@ -2838,6 +2884,83 @@ tbody tr.row-selected {
   to {
     background-position: 100% 0;
   }
+}
+
+/* Выпадающее меню выбора темы */
+.theme-menu {
+  position: fixed;
+  z-index: 99999;
+  min-width: 150px;
+  padding: 0.35rem;
+  background: rgba(15, 15, 35, 0.92);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  display: none;
+  animation: themeMenuIn 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-theme='light'] .theme-menu {
+  background: rgba(255, 255, 255, 0.88);
+}
+.theme-menu.open {
+  display: block;
+}
+@keyframes themeMenuIn {
+  from {
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+.theme-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  border-radius: 7px;
+  text-align: left;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.theme-menu-item:hover {
+  background: var(--glass-bg);
+  color: var(--accent);
+}
+.theme-menu-item + .theme-menu-item {
+  margin-top: 2px;
+}
+.theme-menu-item svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  stroke: var(--text-secondary);
+}
+.theme-menu-item:hover svg {
+  stroke: var(--accent);
+}
+.theme-menu-item.active {
+  color: var(--accent);
+}
+.theme-menu-item.active svg {
+  stroke: var(--accent);
+}
+.theme-menu-check {
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.theme-menu-item.active .theme-menu-check {
+  opacity: 1;
 }
 
 /* Пользователи, предпочитающие минимум движения: всё мгновенно */
