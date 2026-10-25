@@ -22,7 +22,7 @@
     "replaceProduct": "",
     "replaceType": "",
     "replaceLocation": "",
-    "completed": false,
+    "completed": true,
     "deviceUndo": [
       {
         "op": "restore",
@@ -36,11 +36,99 @@
     ],
     "id": "rec_1792878109654",
     "createdAt": "2026-10-24T21:41:49.654Z",
-    "fullRecoveryDate": "",
+    "fullRecoveryDate": "2026-10-25T18:04",
     "defectAct": "efefe",
-    "repairContract": "ctr_1792877396820",
-    "completedAt": null,
+    "repairContract": "ctr_1792879867813",
+    "completedAt": "2026-10-25T15:04:07.840Z",
     "newDeviceSerial": "",
     "newDeviceType": ""
+  },
+  {
+    "username": "admin",
+    "requestNumber": "2",
+    "importance": "2",
+    "status": "repair",
+    "serialNumber": "KY-2023-011",
+    "newSerialNumber": "",
+    "product": "Тест",
+    "techType": "Коммутатор",
+    "newTechType": "",
+    "location": "344",
+    "newLocation": "",
+    "description": "efwfew",
+    "newSPRequisites": "",
+    "newLSIRequisites": "",
+    "malfunctionDate": "2026-10-25T18:04",
+    "breakLocation": "344",
+    "brokenLocation": "344",
+    "recoveryDate": "",
+    "replaceSerial": "",
+    "replaceProduct": "",
+    "replaceType": "",
+    "replaceLocation": "",
+    "completed": true,
+    "id": "rec_1792940673670",
+    "createdAt": "2026-10-25T15:04:33.670Z",
+    "fullRecoveryDate": "2026-10-25T18:28",
+    "defectAct": "scasc",
+    "repairContract": "ctr_1792879867813",
+    "completedAt": "2026-10-25T15:28:25.379Z",
+    "newDeviceSerial": "",
+    "newDeviceType": "",
+    "deviceUndo": [
+      {
+        "op": "restore",
+        "id": "dev_1792862466956",
+        "serialNumber": "KY-2023-011",
+        "values": {
+          "location": "344",
+          "warranty": "2027-11-25"
+        }
+      }
+    ]
+  },
+  {
+    "username": "admin",
+    "requestNumber": "3",
+    "importance": "2",
+    "status": "repair",
+    "serialNumber": "KY-2023-011",
+    "newSerialNumber": "",
+    "product": "Тест",
+    "techType": "Коммутатор",
+    "newTechType": "",
+    "location": "344",
+    "newLocation": "",
+    "description": "fhfgh",
+    "newSPRequisites": "",
+    "newLSIRequisites": "",
+    "malfunctionDate": "2026-10-25T18:42",
+    "breakLocation": "344",
+    "brokenLocation": "344",
+    "recoveryDate": "",
+    "replaceSerial": "",
+    "replaceProduct": "",
+    "replaceType": "",
+    "replaceLocation": "",
+    "completed": false,
+    "id": "rec_1792942936818",
+    "createdAt": "2026-10-25T15:42:16.818Z",
+    "fullRecoveryDate": "",
+    "defectAct": "ttrh",
+    "repairContract": "ctr_1792879867813",
+    "completedAt": null,
+    "newDeviceSerial": "",
+    "newDeviceType": "",
+    "deviceUndo": [
+      {
+        "op": "restore",
+        "id": "dev_1792862466956",
+        "serialNumber": "KY-2023-011",
+        "values": {
+          "location": "344",
+          "warranty": "2029-03-25"
+        }
+      }
+    ]
   }
 ]

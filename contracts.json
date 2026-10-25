@@ -4,8 +4,8 @@
     "signDate": "2026-10-25",
     "contractNumber": "435",
     "incomingRequisites": "",
-    "workType": "Сервис",
-    "products": "",
+    "workType": "Поставка",
+    "products": "Тест",
     "warrantyMonths": 13,
     "actDate": "2026-10-25",
     "createdBy": "admin",
@@ -19,11 +19,25 @@
     "contractNumber": "1111",
     "incomingRequisites": "11111",
     "workType": "Сервис",
-    "products": "",
-    "warrantyMonths": 20,
+    "products": "Тест",
+    "warrantyMonths": 29,
     "actDate": "2026-10-25",
     "createdBy": "admin",
     "id": "ctr_1792879867813",
-    "createdAt": "2026-10-24T22:11:07.813Z"
+    "createdAt": "2026-10-24T22:11:07.813Z",
+    "updatedBy": "admin"
+  },
+  {
+    "shortName": "00000",
+    "signDate": "2026-10-13",
+    "contractNumber": "00000",
+    "incomingRequisites": "0000",
+    "workType": "Поставка",
+    "products": "Тест1",
+    "warrantyMonths": 8,
+    "actDate": "",
+    "createdBy": "admin",
+    "id": "ctr_1792942841638",
+    "createdAt": "2026-10-25T15:40:41.638Z"
   }
 ]

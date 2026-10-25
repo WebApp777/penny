@@ -274,6 +274,42 @@ function syncDevicesWarrantyForContract(oldContract, newContract) {
   }
 }
 
+// Перевод заявки в «Ремонт» с выбранным «Контрактом на СО»: срок гарантии
+// устройства пересчитывается от даты акта этого контракта. Вызов на сервере
+// гарантирует обновление даже если клиент по какой-то причине не передал
+// новое значение warranty.
+function syncDeviceWarrantyFromRepair(record) {
+  try {
+    if (!record || !record.serialNumber) return;
+    if (record.status !== 'repair' && record.status !== 'repair_done') return;
+    if (!record.repairContract) return;
+    const contracts = readJSON(CONTRACTS_FILE);
+    const contract = contracts.find(c => c.id === record.repairContract);
+    if (!contract) return;
+    const newWarranty = contractWarrantyEnd(contract);
+    if (!newWarranty) return;
+    const devices = readJSON(DEVICES_FILE);
+    const idx = devices.findIndex(
+      d => d && d.serialNumber === record.serialNumber
+    );
+    if (idx < 0) return;
+    if (devices[idx].warranty !== newWarranty) {
+      devices[idx].warranty = newWarranty;
+      writeJSON(DEVICES_FILE, devices);
+      addHistoryEntry({
+        action: 'update_device',
+        serialNumber: devices[idx].serialNumber,
+        changes: {
+          serialNumber: devices[idx].serialNumber,
+          warranty: newWarranty,
+        },
+      });
+    }
+  } catch (e) {
+    console.error('[syncDeviceWarrantyFromRepair]', e);
+  }
+}
+
 function paginateAndFilter(data, query) {
   const page = parseInt(query.page) || 1;
   const limit = Math.min(parseInt(query.limit) || 50, 500);
@@ -560,6 +596,9 @@ const server = http.createServer((req, res) => {
           d.createdAt = new Date().toISOString();
           records.push(d);
           writeJSON(RECORDS_FILE, records);
+          // Создана заявка сразу со статусом «Ремонт» и контрактом на СО —
+          // пересчитываем гарантию устройства от даты акта контракта
+          syncDeviceWarrantyFromRepair(d);
           addHistoryEntry({
             action: 'create_record',
             recordId: d.id,
@@ -657,6 +696,9 @@ const server = http.createServer((req, res) => {
               completedChanged: completedChanged,
               changes: d,
             });
+            // Перевели заявку в «Ремонт» с контрактом на СО — гарантия
+            // устройства пересчитывается на сервере от даты акта контракта
+            syncDeviceWarrantyFromRepair(records[idx]);
             res.writeHead(200);
             res.end(JSON.stringify({ success: true, record: records[idx] }));
           } else {

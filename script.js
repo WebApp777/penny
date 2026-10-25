@@ -4084,7 +4084,19 @@
     }
 
     const dataCol = document.getElementById('deviceDataColumn');
-    dataCol.innerHTML = `<h3 style="margin-bottom:0.8rem;">${ICON('package')} ${escapeHtml(dev.device)}</h3><table><tr><th>Изделие</th><td>${escapeHtml(dev.product)}</td></tr><tr><th>Серийный номер</th><td>${escapeHtml(dev.serialNumber)}</td></tr><tr><th>Основание поставки</th><td>${escapeHtml(dev.supplyBasis || '-')}</td></tr><tr><th>Контракт</th><td>${escapeHtml(contractDisplayName(dev.contractId) || '-')}</td></tr><tr><th>Реквизиты СП</th><td>${escapeHtml(dev.spRequisites || '-')}</td></tr><tr><th>Реквизиты ЛСИ</th><td>${escapeHtml(dev.lsiRequisites || '-')}</td></tr><tr><th>Расположение</th><td>${escapeHtml(dev.location || '-')}</td></tr><tr><th>Характеристики</th><td>${escapeHtml(dev.specs || '-')}</td></tr><tr><th>Гарантия до</th><td>${dev.warranty ? new Date(dev.warranty).toLocaleDateString('ru-RU') : '-'}</td></tr><tr><th>Примечание</th><td>${escapeHtml(dev.notes || '-')}</td></tr><tr><th>Дата добавления</th><td>${new Date(dev.createdAt).toLocaleString('ru-RU')}</td></tr></table>`;
+    // «Контракт на СО»: последний ремонтный контракт по истории устройства
+    // (repairContract пишется в события заявок), чтобы в карточке было видно,
+    // по какому контракту отремонтировано устройство.
+    const lastRepairEvt = [...historyEvents]
+      .filter(h => h && h.repairContract)
+      .sort(
+        (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      )
+      .pop();
+    const repairContractName = lastRepairEvt
+      ? contractDisplayName(lastRepairEvt.repairContract)
+      : '';
+    dataCol.innerHTML = `<h3 style="margin-bottom:0.8rem;">${ICON('package')} ${escapeHtml(dev.device)}</h3><table><tr><th>Изделие</th><td>${escapeHtml(dev.product)}</td></tr><tr><th>Серийный номер</th><td>${escapeHtml(dev.serialNumber)}</td></tr><tr><th>Основание поставки</th><td>${escapeHtml(dev.supplyBasis || '-')}</td></tr><tr><th>Контракт</th><td>${escapeHtml(contractDisplayName(dev.contractId) || '-')}</td></tr><tr><th>Контракт на СО</th><td>${escapeHtml(repairContractName || '-')}</td></tr><tr><th>Реквизиты СП</th><td>${escapeHtml(dev.spRequisites || '-')}</td></tr><tr><th>Реквизиты ЛСИ</th><td>${escapeHtml(dev.lsiRequisites || '-')}</td></tr><tr><th>Расположение</th><td>${escapeHtml(dev.location || '-')}</td></tr><tr><th>Характеристики</th><td>${escapeHtml(dev.specs || '-')}</td></tr><tr><th>Гарантия до</th><td>${dev.warranty ? new Date(dev.warranty).toLocaleDateString('ru-RU') : '-'}</td></tr><tr><th>Примечание</th><td>${escapeHtml(dev.notes || '-')}</td></tr><tr><th>Дата добавления</th><td>${new Date(dev.createdAt).toLocaleString('ru-RU')}</td></tr></table>`;
 
     const timelineCol = document.getElementById('deviceTimelineColumn');
 
