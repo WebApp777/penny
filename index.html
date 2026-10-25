@@ -1112,12 +1112,24 @@
             <label for="deviceSerial"
               ><svg class="icon" aria-hidden="true"><use href="#i-hash" /></svg>
               Серийный номер *</label
-            ><input
-              type="text"
-              id="deviceSerial"
-              placeholder="Серийный номер"
-              required
-            />
+            >
+            <div class="serial-input-row">
+              <input
+                type="text"
+                id="deviceSerial"
+                placeholder="Серийный номер"
+                required
+              />
+              <button
+                type="button"
+                class="serial-add-btn"
+                id="addDeviceSerialBtn"
+                title="Добавить ещё один серийный номер"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+              </button>
+            </div>
+            <div id="deviceSerialExtra" class="serial-extra-list"></div>
           </div>
           <div class="form-group">
             <label for="deviceSupplyContract"

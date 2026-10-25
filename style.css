@@ -791,7 +791,6 @@ h2 {
   flex-wrap: wrap;
   gap: 0.4rem;
   align-items: center;
-  margin-bottom: 0.6rem;
   padding: 0.5rem;
   background: var(--glass-bg);
   border-radius: 8px;
@@ -1458,6 +1457,52 @@ textarea:focus-visible {
 }
 .modal-form .conditional-field.visible {
   display: flex;
+}
+
+/* Множественные серийные номера: поле + кнопка «+», доп. поля списком */
+.serial-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+.serial-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+.serial-extra-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.serial-add-btn,
+.serial-del-btn {
+  width: 38px;
+  min-width: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--input-border);
+  background: var(--btn-bg);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  padding: 0;
+}
+.serial-add-btn svg,
+.serial-del-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.serial-add-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.serial-del-btn:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: white;
 }
 .modal-form input.error,
 .modal-form select.error,

@@ -2545,44 +2545,93 @@
       ?.addEventListener('click', function (e) {
         if (e.target === this) closeAddDeviceModal();
       });
+
+    // Серийные номера: кнопка «+» добавляет ещё одно поле, чтобы одной
+    // загрузкой добавить несколько одинаковых устройств (поставка партии).
+    function createSerialField() {
+      const row = document.createElement('div');
+      row.className = 'serial-input-row';
+      row.innerHTML =
+        '<input type="text" class="extra-serial-input" placeholder="Серийный номер" />' +
+        '<button type="button" class="serial-del-btn" title="Удалить поле" aria-label="Удалить поле">&times;</button>';
+      row.querySelector('.serial-del-btn').addEventListener('click', () =>
+        row.remove()
+      );
+      document.getElementById('deviceSerialExtra').appendChild(row);
+      row.querySelector('input').focus();
+    }
+    function resetAddDeviceSerials() {
+      const extra = document.getElementById('deviceSerialExtra');
+      if (extra) extra.innerHTML = '';
+    }
+    function docSerialInputs() {
+      return [
+        document.getElementById('deviceSerial'),
+        ...document.querySelectorAll('.extra-serial-input'),
+      ]
+        .map(el => (el ? el.value.trim() : ''))
+        .filter(Boolean);
+    }
     const form = document.getElementById('addDeviceForm');
     if (form) {
       const newForm = form.cloneNode(true);
       form.parentNode.replaceChild(newForm, form);
+      // Форма клонируется — перепривязываем обработчики к новым элементам
       document
         .getElementById('cancelAddDeviceBtn')
         ?.addEventListener('click', closeAddDeviceModal);
+      document
+        .getElementById('addDeviceSerialBtn')
+        ?.addEventListener('click', createSerialField);
       newForm.addEventListener('submit', async e => {
         e.preventDefault();
         const p = document.getElementById('deviceProduct').value.trim(),
           d = document.getElementById('deviceName').value.trim(),
-          s = document.getElementById('deviceSerial').value.trim(),
+          serials = docSerialInputs(),
           sb = document.getElementById('deviceSupplyBasis').value.trim(),
           sp = document.getElementById('deviceSPRequisites').value.trim(),
           lsi = document.getElementById('deviceLSIRequisites').value.trim(),
           w = document.getElementById('deviceWarranty')?.value || '',
           contractId =
             document.getElementById('deviceSupplyContract')?.value || '';
-        if (!p || !d || !s || !sb || !sp || !lsi) {
-          alert('Заполните обязательные поля');
+        if (!p || !d || !serials.length || !sb || !sp || !lsi) {
+          alert('Заполните обязательные поля (включая хотя бы один серийный номер)');
           return;
         }
-        if (
-          await addDevice({
-            product: p,
-            device: d,
-            serialNumber: s,
-            supplyBasis: sb,
-            contractId: contractId,
-            spRequisites: sp,
-            lsiRequisites: lsi,
-            location: document.getElementById('deviceLocation').value.trim(),
-            specs: document.getElementById('deviceSpecs').value.trim(),
-            notes: document.getElementById('deviceNotes').value.trim(),
-            warranty: w,
-          })
-        ) {
-          showToast('Устройство успешно добавлено');
+        // Создаём по одному устройству на каждый серийный номер: данные
+        // у всех одинаковые, кроме серийника. Таблицу обновляем один раз —
+        // после успешного добавления всей партии.
+        let added = 0;
+        for (const s of serials) {
+          const ok = await addDevice(
+            {
+              product: p,
+              device: d,
+              serialNumber: s,
+              supplyBasis: sb,
+              contractId: contractId,
+              spRequisites: sp,
+              lsiRequisites: lsi,
+              location: document.getElementById('deviceLocation').value.trim(),
+              specs: document.getElementById('deviceSpecs').value.trim(),
+              notes: document.getElementById('deviceNotes').value.trim(),
+              warranty: w,
+            },
+            { silent: true }
+          );
+          if (!ok) break;
+          added++;
+        }
+        if (added > 0) {
+          await loadDevicesPage(1, true);
+          updateProductSelect();
+        }
+        if (added === serials.length) {
+          showToast(
+            added > 1
+              ? `Устройства успешно добавлены (${added} шт.)`
+              : 'Устройство успешно добавлено'
+          );
           [
             'deviceProduct',
             'deviceName',
@@ -2599,6 +2648,7 @@
             const el = document.getElementById(id);
             if (el) el.value = '';
           });
+          resetAddDeviceSerials();
           closeAddDeviceModal();
         }
       });
@@ -4449,11 +4499,15 @@
     });
   }
 
-  async function addDevice(data) {
+  async function addDevice(data, opts = {}) {
+    // opts.silent — не перезагружать таблицу и фильтры (используется при
+    // пакетном добавлении партии устройств; вызывающий код обновит сам).
     try {
       await apiPost(API.devices, data);
-      await loadDevicesPage(1, true);
-      updateProductSelect();
+      if (!opts.silent) {
+        await loadDevicesPage(1, true);
+        updateProductSelect();
+      }
       return true;
     } catch (e) {
       alert('Ошибка');
