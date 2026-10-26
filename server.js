@@ -234,8 +234,10 @@ function contractWarrantyEnd(c) {
 //  - устройства, отремонтированные по этому контракту (запись repairContract
 //    в заявках — независимо от текущего статуса заявки, т.к. заявку могли
 //    перевести в архив или закрыть, но факт ремонта по контракту остался).
-// Обновляются только те warranty, которые совпадают со старым расчётным
-// значением контракта (или пусты) — «ручные» гарантии не затираются.
+// Обновляются те warranty, которые совпадают со старым расчётным значением
+// контракта, пусты — либо когда у контракта РАНЬШЕ НЕ БЫЛО данных о гарантии
+// (!oldEnd): в этом случае связанные устройства не могли получить гарантию
+// от этого контракта, и после дополнения данных её нужно пересчитать.
 function syncDevicesWarrantyForContract(oldContract, newContract) {
   try {
     const oldEnd = contractWarrantyEnd(oldContract);
@@ -243,7 +245,10 @@ function syncDevicesWarrantyForContract(oldContract, newContract) {
     if (oldEnd === newEnd) return;
     let devices = readJSON(DEVICES_FILE);
     let changed = false;
-    const shouldUpdate = cur => !cur || cur === oldEnd;
+    // Для контракта поставки (contractId): обновляем, если текущая гарантия
+    // пуста, совпадает со старым расчётным сроком контракта или у контракта
+    // раньше не было данных о гарантии (!oldEnd) — «ручные» даты не затираем.
+    const shouldUpdate = cur => !cur || cur === oldEnd || !oldEnd;
     devices.forEach(dev => {
       if (!dev) return;
       if (dev.contractId && dev.contractId === newContract.id && shouldUpdate(dev.warranty || '')) {
@@ -251,7 +256,9 @@ function syncDevicesWarrantyForContract(oldContract, newContract) {
         changed = true;
       }
     });
-    // Контракт на СО: гарантия ставилась на отремонтированное устройство
+    // Контракт на СО: гарантия ставилась на отремонтированное устройство.
+    // Для таких устройств гарантия ВСЕГДА следует за контрактом на СО,
+    // поэтому обновляем безусловно (независимо от «ручной» даты).
     const records = readJSON(RECORDS_FILE);
     const repairedSerials = new Set();
     records.forEach(r => {
@@ -262,7 +269,7 @@ function syncDevicesWarrantyForContract(oldContract, newContract) {
     if (repairedSerials.size) {
       devices.forEach(dev => {
         if (!dev) return;
-        if (repairedSerials.has(dev.serialNumber) && shouldUpdate(dev.warranty || '')) {
+        if (repairedSerials.has(dev.serialNumber)) {
           dev.warranty = newEnd;
           changed = true;
         }
@@ -340,6 +347,56 @@ function paginateAndFilter(data, query) {
   if (query.serialNumber) {
     const sn = query.serialNumber.toLowerCase();
     filtered = filtered.filter(r => r.serialNumber?.toLowerCase().includes(sn));
+  }
+
+  // Фильтр по контракту: заявка показывается, если она сама ремонтировалась
+  // по этому контракту (repairContract), либо серийник устройства относится
+  // к этому контракту. Актуальный контракт устройства: последний (по времени)
+  // контракт на СО из заявок, иначе — контракт поставки (dev.contractId).
+  // Это нужно, чтобы устройство, отремонтированное по контракту на СО,
+  // «переходило» из контракта поставки в контракт на СО и не мелькало
+  // в обоих фильтрах сразу.
+  if (query.contract) {
+    const cid = query.contract;
+    // serial -> { contract, time } — актуальный контракт серийника
+    const actual = new Map();
+    try {
+      const devs = readJSON(DEVICES_FILE);
+      devs.forEach(d => {
+        if (d && d.serialNumber)
+          actual.set(d.serialNumber, { contract: d.contractId || '', time: 0 });
+      });
+    } catch (e) {}
+    try {
+      const allRecs = readJSON(RECORDS_FILE);
+      allRecs.forEach(r => {
+        if (r && r.serialNumber && r.repairContract) {
+          const cur = actual.get(r.serialNumber);
+          const t = new Date(r.createdAt || 0).getTime();
+          if (!cur || t >= cur.time) {
+            actual.set(r.serialNumber, {
+              contract: r.repairContract,
+              time: t,
+            });
+          }
+        }
+      });
+    } catch (e) {}
+    filtered = filtered.filter(r => {
+      if (r.repairContract === cid) return true;
+      const act = actual.get(r.serialNumber);
+      return Boolean(act && act.contract === cid);
+    });
+  }
+
+  // Фильтр по периоду создания заявки (от/до)
+  if (query.dateFrom) {
+    const from = new Date(query.dateFrom + 'T00:00:00');
+    filtered = filtered.filter(r => new Date(r.createdAt) >= from);
+  }
+  if (query.dateTo) {
+    const to = new Date(query.dateTo + 'T23:59:59.999');
+    filtered = filtered.filter(r => new Date(r.createdAt) <= to);
   }
 
   // Сортировка
@@ -1145,7 +1202,6 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, () => {
   console.log(`🚀 Сервер Копейка запущен!`);
   console.log(`📍 http://localhost:${PORT}`);
-  console.log('👤 admin/admin123 | user/user123');
 });
 
 process.on('SIGINT', () => process.exit());

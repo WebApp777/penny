@@ -76,11 +76,19 @@ body {
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   background-color: var(--bg-primary);
-  background-image: url('image/black.jpg');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  /* Фото + затемнение правой части фона (градиент поверх) */
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0) 10%,
+      rgba(0, 0, 0, 0.35) 10%,
+      rgba(0, 0, 0, 0.55) 10%
+    ),
+    url('image/black.jpg');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  background-attachment: fixed, fixed;
   min-height: 100vh;
   color: var(--text-primary);
   overflow-x: hidden;
@@ -92,9 +100,21 @@ body {
     color 0.3s;
 }
 
-/* Фон — фото без градиентных заливок (градиенты убраны по запросу) */
+/* Фон — фото без градиентных заливок (градиенты убраны по запросу);
+   правую часть затемняем мягким градиентом для читаемости контента */
 [data-theme='light'] body {
-  background-image: url('image/white.jpg');
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0) 30%,
+      rgba(0, 0, 0, 0.2) 65%,
+      rgba(0, 0, 0, 0.32) 100%
+    ),
+    url('image/white.jpg');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+  background-attachment: fixed, fixed;
 }
 
 body.panel-expanded {
@@ -542,46 +562,25 @@ body.panel-expanded {
 }
 
 .content-card {
-  background: rgba(15, 15, 35, 0.55);
+  background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: 18px;
   padding: 1.2rem;
   margin-bottom: 0;
-  box-shadow: var(--shadow);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
   flex: 1;
   display: flex;
   flex-direction: column;
 }
-@supports (backdrop-filter: blur(14px)) {
+@supports not (backdrop-filter: blur(14px)) {
   .content-card {
-    background: linear-gradient(
-      180deg,
-      rgba(20, 34, 71, 0.8),
-      rgba(12, 0, 42, 0.601)
-    );
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background: rgba(15, 15, 35, 0.55);
   }
 }
 [data-theme='light'] .content-card {
-  background: rgba(255, 255, 255, 0.65);
-}
-@supports (backdrop-filter: blur(14px)) {
-  [data-theme='light'] .content-card {
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.55),
-      rgba(255, 255, 255, 0.35)
-    );
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    box-shadow:
-      0 8px 32px rgba(31, 38, 135, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  }
+  background: rgba(255, 255, 255, 0.55);
 }
 
 h1 {
@@ -1268,6 +1267,239 @@ td {
   border-bottom-color: var(--accent);
 }
 
+/* Стеклянные плитки-аккордеоны инструкций */
+/* Страница инструкций: полностью прозрачная обёртка, без стеклянной подложки */
+#instructionsPage > .content-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Выбор инструкции — отдельная плитка сверху по центру */
+.instructions-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 1.4rem;
+  padding: 0.45rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+.instruction-tab {
+  padding: 0.55rem 1.1rem;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 500;
+  transition: all 0.2s;
+  font-family: inherit;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.instruction-tab:hover {
+  color: var(--text-primary);
+  background: var(--glass-bg);
+}
+.instruction-tab.active {
+  color: var(--accent);
+  background: var(--btn-bg);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+
+/* Сетка плиток: два столбца. Используем CSS columns (masonry), чтобы колонки
+   были независимы по вертикали: раскрытие плитки в левой колонке не двигает
+   плитки правой колонки и наоборот. */
+.instruction-cards {
+  column-count: 2;
+  column-gap: 0.9rem;
+}
+.instruction-hero {
+  column-span: all;
+  margin-bottom: 0.9rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 1.2rem 1.4rem;
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+}
+.instruction-hero h1 {
+  margin: 0 0 0.6rem;
+  font-size: 1.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.instruction-hero p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  font-size: 0.9rem;
+}
+.instruction-card {
+  break-inside: avoid;
+  margin-bottom: 0.9rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  overflow: hidden;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s,
+    transform 0.25s;
+}
+.instruction-card:hover {
+  border-color: rgba(124, 92, 252, 0.4);
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transform: translateY(-1px);
+}
+.instruction-card__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 1rem 1.2rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  transition: color 0.2s;
+}
+.instruction-card__header:hover {
+  color: var(--accent);
+}
+.instruction-card__header .icon {
+  color: var(--accent);
+  width: 18px;
+  height: 18px;
+}
+/* Шеврон справа в заголовке плитки */
+.instruction-card__header::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--text-secondary);
+  border-bottom: 2px solid var(--text-secondary);
+  transform: rotate(45deg) translateY(-3px);
+  transition:
+    transform 0.3s ease,
+    border-color 0.2s;
+  flex-shrink: 0;
+}
+.instruction-card.open .instruction-card__header::after {
+  transform: rotate(225deg) translateY(-1px);
+  border-color: var(--accent);
+}
+/* Плавное раскрытие содержимого */
+.instruction-card__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.instruction-card.open .instruction-card__body {
+  grid-template-rows: 1fr;
+}
+/* Обёртка только для скрытия; сам контент с padding лежит во вложенном блоке */
+.instruction-card__inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.instruction-card__content {
+  padding: 0 1.2rem 1.2rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  font-size: 0.9rem;
+}
+.instruction-card__content h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.instruction-card__content h3:first-child {
+  margin-top: 0.2rem;
+}
+.instruction-card__content p {
+  margin: 0.4rem 0;
+}
+.instruction-card__content ol,
+.instruction-card__content ul {
+  margin: 0.4rem 0;
+  padding-left: 1.3rem;
+}
+.instruction-card__content li {
+  margin-bottom: 0.3rem;
+}
+.instruction-card__content code {
+  background: var(--btn-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  padding: 0.1rem 0.35rem;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.82rem;
+  color: var(--accent);
+}
+.instruction-card__content pre {
+  background: var(--btn-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  overflow-x: auto;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  margin: 0.5rem 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.instruction-card__content strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+/* На узких экранах плитки в один столбец */
+@media (max-width: 760px) {
+  .instruction-cards {
+    column-count: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .instruction-card__body {
+    transition: none;
+  }
+}
+/* Светлая тема: плитки инструкций — полупрозрачный белый фон */
+[data-theme='light'] .instructions-tabs,
+[data-theme='light'] .instruction-hero,
+[data-theme='light'] .instruction-card {
+  background: rgb(255 255 255 / 50%);
+}
+
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -1509,6 +1741,35 @@ textarea:focus-visible {
 .modal-form textarea.error {
   border-color: var(--danger) !important;
   box-shadow: 0 0 0 3px rgba(255, 71, 87, 0.15) !important;
+}
+.modal-form .form-group.error {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(255, 71, 87, 0.15);
+}
+
+/* Статус гарантии устройства в форме «Ремонт» */
+.warranty-info {
+  grid-column: 1 / -1;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  border: 1px solid;
+}
+.warranty-info.warranty-ok {
+  background: rgba(46, 204, 113, 0.12);
+  border-color: rgba(46, 204, 113, 0.5);
+  color: var(--text-primary);
+}
+.warranty-info.warranty-expired {
+  background: rgba(255, 71, 87, 0.12);
+  border-color: rgba(255, 71, 87, 0.55);
+  color: var(--text-primary);
+}
+.warranty-info em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--danger);
 }
 
 .modal-actions {
@@ -2547,7 +2808,7 @@ tbody tr {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0 0 0.5rem;
+  margin: 0.5rem 0 0;
 }
 .filter-summary.has-chips {
   display: flex;

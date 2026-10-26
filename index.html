@@ -372,7 +372,10 @@
               Система учета</span
             >
             <div class="toolbar-row">
-              <button class="submit-btn section-add-btn mb-0" id="openAddRecordModal">
+              <button
+                class="submit-btn section-add-btn mb-0"
+                id="openAddRecordModal"
+              >
                 Добавить запись
               </button>
               <button id="exportRecordsBtn" class="export-btn">
@@ -406,6 +409,21 @@
               <select id="filterUser">
                 <option value="">Все пользователи</option>
               </select>
+              <select id="filterContract">
+                <option value="">Все контракты</option>
+              </select>
+              <input
+                type="date"
+                id="filterDateFrom"
+                title="Период: с"
+                aria-label="Период с"
+              />
+              <input
+                type="date"
+                id="filterDateTo"
+                title="Период: по"
+                aria-label="Период по"
+              />
               <input
                 type="text"
                 id="filterTechType"
@@ -709,13 +727,13 @@
 
           <!-- Плитка: Статистика по изделиям -->
           <div class="content-card statistics-tile">
-          <h2 class="stats-section">
-            <svg class="icon" aria-hidden="true">
-              <use href="#i-bar-chart" />
-            </svg>
-            Статистика по изделиям
-          </h2>
-          <div class="table-container">
+            <h2 class="stats-section">
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-bar-chart" />
+              </svg>
+              Статистика по изделиям
+            </h2>
+            <div class="table-container">
               <table id="statsTable">
                 <thead>
                   <tr>
@@ -738,13 +756,13 @@
 
           <!-- Плитка: Статистика по статусам -->
           <div class="content-card statistics-tile">
-          <h2 class="stats-section">
-            <svg class="icon" aria-hidden="true">
-              <use href="#i-trending-up" />
-            </svg>
-            Статистика по статусам
-          </h2>
-          <div class="table-container">
+            <h2 class="stats-section">
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-trending-up" />
+              </svg>
+              Статистика по статусам
+            </h2>
+            <div class="table-container">
               <table id="statusStatsTable">
                 <thead>
                   <tr>
@@ -765,11 +783,11 @@
 
           <!-- Плитка: Статистика по пользователям -->
           <div class="content-card statistics-tile">
-          <h2 class="stats-section">
-            <svg class="icon" aria-hidden="true"><use href="#i-users" /></svg>
-            Статистика по пользователям
-          </h2>
-          <div class="table-container">
+            <h2 class="stats-section">
+              <svg class="icon" aria-hidden="true"><use href="#i-users" /></svg>
+              Статистика по пользователям
+            </h2>
+            <div class="table-container">
               <table id="userStatsTable">
                 <thead>
                   <tr>
@@ -794,13 +812,13 @@
 
           <!-- Плитка: Контроль сроков -->
           <div class="content-card statistics-tile">
-          <h2 class="stats-section">
-            <svg class="icon" aria-hidden="true">
-              <use href="#i-alert-triangle" />
-            </svg>
-            Контроль сроков
-          </h2>
-          <div class="table-container">
+            <h2 class="stats-section">
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-alert-triangle" />
+              </svg>
+              Контроль сроков
+            </h2>
+            <div class="table-container">
               <table id="warrantyTable">
                 <thead>
                   <tr>
@@ -1126,7 +1144,9 @@
                 id="addDeviceSerialBtn"
                 title="Добавить ещё один серийный номер"
               >
-                <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-plus" />
+                </svg>
               </button>
             </div>
             <div id="deviceSerialExtra" class="serial-extra-list"></div>
@@ -1398,7 +1418,11 @@
             />
           </div>
 
-          <div class="form-group" id="editRepairContractGroup" style="display: none">
+          <div
+            class="form-group"
+            id="editRepairContractGroup"
+            style="display: none"
+          >
             <label for="editRepairContract"
               ><svg class="icon" aria-hidden="true"><use href="#i-file" /></svg>
               Контракт на СО</label
@@ -1863,7 +1887,10 @@
               Дата подписания акта сдачи-приёмки</label
             ><input type="date" id="editContractActDate" />
           </div>
-          <p class="contract-hint col-span-all" id="editContractWarrantyHint"></p>
+          <p
+            class="contract-hint col-span-all"
+            id="editContractWarrantyHint"
+          ></p>
           <div class="modal-actions">
             <button
               type="button"
@@ -2031,7 +2058,12 @@
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
         </svg>
         <span>Тёмная</span>
-        <svg class="theme-menu-check" viewBox="0 0 24 24" fill="none" stroke-width="2">
+        <svg
+          class="theme-menu-check"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke-width="2"
+        >
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
       </button>
@@ -2053,7 +2085,12 @@
           <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
         </svg>
         <span>Светлая</span>
-        <svg class="theme-menu-check" viewBox="0 0 24 24" fill="none" stroke-width="2">
+        <svg
+          class="theme-menu-check"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke-width="2"
+        >
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
       </button>

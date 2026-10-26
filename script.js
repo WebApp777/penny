@@ -185,6 +185,9 @@
       const fsn = document.getElementById('filterSerial')?.value?.trim();
       const ftt = document.getElementById('filterTechType')?.value?.trim();
       const fl = document.getElementById('filterLocation')?.value?.trim();
+      const fc = document.getElementById('filterContract')?.value;
+      const fdf = document.getElementById('filterDateFrom')?.value;
+      const fdt = document.getElementById('filterDateTo')?.value;
 
       // Виртуальные статусы: repair_done → repair + completed,
       // replace_done → replace + completed
@@ -201,6 +204,9 @@
       if (fp) params.set('product', fp);
       if (fu) params.set('username', fu);
       if (fsn) params.set('serialNumber', fsn);
+      if (fc) params.set('contract', fc);
+      if (fdf) params.set('dateFrom', fdf);
+      if (fdt) params.set('dateTo', fdt);
       if (ftt) params.set('search', ftt);
       if (fl) {
         const s = params.get('search') || '';
@@ -2734,6 +2740,18 @@
       });
       repairSel.value = prev;
     }
+    const filterSel = document.getElementById('filterContract');
+    if (filterSel) {
+      const prev = filterSel.value;
+      filterSel.innerHTML = '<option value="">Все контракты</option>';
+      contracts.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `${c.contractNumber ? c.contractNumber + ' · ' : ''}${c.shortName || ''}`.replace(/^· /, '');
+        filterSel.appendChild(opt);
+      });
+      filterSel.value = prev;
+    }
   }
   // При выборе контракта поставки заполняем «Основание поставки» и «Гарантия до»
   function bindContractPick(selectId, basisId, warrantyId) {
@@ -2973,6 +2991,9 @@
       { id: 'filterProduct', label: 'Изделие' },
       { id: 'filterStatus', label: 'Статус' },
       { id: 'filterUser', label: 'Пользователь' },
+      { id: 'filterContract', label: 'Контракт' },
+      { id: 'filterDateFrom', label: 'Период с' },
+      { id: 'filterDateTo', label: 'Период по' },
       { id: 'filterTechType', label: 'Тип техники' },
       { id: 'filterLocation', label: 'Расположение' },
       { id: 'filterSerial', label: 'Серийный номер' },
@@ -3088,7 +3109,15 @@
   }
 
   function initFilters() {
-    ['filterImportance', 'filterProduct', 'filterStatus', 'filterUser'].forEach(
+    [
+      'filterImportance',
+      'filterProduct',
+      'filterStatus',
+      'filterUser',
+      'filterContract',
+      'filterDateFrom',
+      'filterDateTo',
+    ].forEach(
       id =>
         document
           .getElementById(id)
@@ -3108,6 +3137,9 @@
           'filterProduct',
           'filterStatus',
           'filterUser',
+          'filterContract',
+          'filterDateFrom',
+          'filterDateTo',
           'filterTechType',
           'filterLocation',
           'filterSerial',
@@ -3433,6 +3465,58 @@
       roBlock.innerHTML = '';
       roBlock.classList.remove('visible');
     }
+    // Снимаем подсветку поля «Контракт на СО» при не-ремонтных статусах
+    if (s !== 'repair' && s !== 'repair_done') {
+      const rcGroup = document.getElementById('editRepairContractGroup');
+      if (rcGroup) rcGroup.classList.remove('error');
+      const wb = document.getElementById('editWarrantyInfoBlock');
+      if (wb) wb.remove();
+    }
+    // Для «Ремонта» показываем статус гарантии устройства: зелёным, если она
+    // ещё действует, красным — если истекла (нужен новый контракт на СО)
+    if (s === 'repair' || s === 'repair_done') {
+      const sn = document.getElementById('editSerialNumber').value.trim();
+      appendWarrantyInfo(sn);
+    }
+  }
+
+  // Выводит в блоке «Информация о неисправном устройстве» статус гарантии:
+  //  - действует  → зелёная подсветка;
+  //  - истекла    → красная подсветка, предупреждение о необходимости указать
+  //    новый контракт на СО и подсветка поля «Контракт на СО».
+  async function appendWarrantyInfo(sn) {
+    const roBlock = document.getElementById('editReadonlyBlock');
+    const rcGroup = document.getElementById('editRepairContractGroup');
+    if (!roBlock || !sn) return;
+    let dev = null;
+    try {
+      dev = await findDeviceBySerial(sn);
+    } catch (e) {}
+    const warranty = dev && dev.warranty ? String(dev.warranty) : '';
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const end = warranty ? new Date(warranty + 'T00:00:00') : null;
+    const active = Boolean(end && end >= today);
+    const old = document.getElementById('editWarrantyInfoBlock');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'editWarrantyInfoBlock';
+    box.className = 'warranty-info ' + (active ? 'warranty-ok' : 'warranty-expired');
+    box.innerHTML =
+      '<strong>Гарантия:</strong> ' +
+      (warranty
+        ? new Date(warranty).toLocaleDateString('ru-RU')
+        : 'не указана') +
+      ' — ' +
+      (active ? 'действует' : 'истекла');
+    if (!active) {
+      box.innerHTML +=
+        ' <em>Необходимо указать новый контракт на СО</em>';
+      if (rcGroup) rcGroup.classList.add('error');
+    } else if (rcGroup) {
+      rcGroup.classList.remove('error');
+    }
+    roBlock.appendChild(box);
   }
 
   async function saveEditRecord(e) {
@@ -3985,6 +4069,13 @@
     document
       .getElementById('editStatus')
       ?.addEventListener('change', updateEditModalConditionalFields);
+    // Выбрали «Контракт на СО» — снимаем красную подсветку поля
+    document
+      .getElementById('editRepairContract')
+      ?.addEventListener('change', function () {
+        const rcGroup = document.getElementById('editRepairContractGroup');
+        if (rcGroup && this.value) rcGroup.classList.remove('error');
+      });
     document
       .getElementById('editRecordForm')
       ?.addEventListener('submit', saveEditRecord);
@@ -4134,9 +4225,9 @@
     }
 
     const dataCol = document.getElementById('deviceDataColumn');
-    // «Контракт на СО»: последний ремонтный контракт по истории устройства
-    // (repairContract пишется в события заявок), чтобы в карточке было видно,
-    // по какому контракту отремонтировано устройство.
+    // Актуальный контракт устройства: последний ремонтный контракт (СО),
+    // если устройство ремонтировалось; иначе — контракт поставки.
+    // Именно его срок гарантии действует на устройство сейчас.
     const lastRepairEvt = [...historyEvents]
       .filter(h => h && h.repairContract)
       .sort(
@@ -4146,7 +4237,10 @@
     const repairContractName = lastRepairEvt
       ? contractDisplayName(lastRepairEvt.repairContract)
       : '';
-    dataCol.innerHTML = `<h3 style="margin-bottom:0.8rem;">${ICON('package')} ${escapeHtml(dev.device)}</h3><table><tr><th>Изделие</th><td>${escapeHtml(dev.product)}</td></tr><tr><th>Серийный номер</th><td>${escapeHtml(dev.serialNumber)}</td></tr><tr><th>Основание поставки</th><td>${escapeHtml(dev.supplyBasis || '-')}</td></tr><tr><th>Контракт</th><td>${escapeHtml(contractDisplayName(dev.contractId) || '-')}</td></tr><tr><th>Контракт на СО</th><td>${escapeHtml(repairContractName || '-')}</td></tr><tr><th>Реквизиты СП</th><td>${escapeHtml(dev.spRequisites || '-')}</td></tr><tr><th>Реквизиты ЛСИ</th><td>${escapeHtml(dev.lsiRequisites || '-')}</td></tr><tr><th>Расположение</th><td>${escapeHtml(dev.location || '-')}</td></tr><tr><th>Характеристики</th><td>${escapeHtml(dev.specs || '-')}</td></tr><tr><th>Гарантия до</th><td>${dev.warranty ? new Date(dev.warranty).toLocaleDateString('ru-RU') : '-'}</td></tr><tr><th>Примечание</th><td>${escapeHtml(dev.notes || '-')}</td></tr><tr><th>Дата добавления</th><td>${new Date(dev.createdAt).toLocaleString('ru-RU')}</td></tr></table>`;
+    const supplyContractName = contractDisplayName(dev.contractId) || '';
+    const activeContractName =
+      repairContractName || supplyContractName || '-';
+    dataCol.innerHTML = `<h3 style="margin-bottom:0.8rem;">${ICON('package')} ${escapeHtml(dev.device)}</h3><table><tr><th>Изделие</th><td>${escapeHtml(dev.product)}</td></tr><tr><th>Серийный номер</th><td>${escapeHtml(dev.serialNumber)}</td></tr><tr><th>Основание поставки</th><td>${escapeHtml(dev.supplyBasis || '-')}</td></tr><tr><th>Контракт</th><td>${escapeHtml(activeContractName)}</td></tr><tr><th>Гарантия по контракту</th><td>${dev.warranty ? new Date(dev.warranty).toLocaleDateString('ru-RU') : '-'}</td></tr><tr><th>Реквизиты СП</th><td>${escapeHtml(dev.spRequisites || '-')}</td></tr><tr><th>Реквизиты ЛСИ</th><td>${escapeHtml(dev.lsiRequisites || '-')}</td></tr><tr><th>Расположение</th><td>${escapeHtml(dev.location || '-')}</td></tr><tr><th>Характеристики</th><td>${escapeHtml(dev.specs || '-')}</td></tr><tr><th>Примечание</th><td>${escapeHtml(dev.notes || '-')}</td></tr><tr><th>Дата добавления</th><td>${new Date(dev.createdAt).toLocaleString('ru-RU')}</td></tr></table>`;
 
     const timelineCol = document.getElementById('deviceTimelineColumn');
 
@@ -5201,8 +5295,75 @@
 <li>Длинный текст в ячейках таблицы ужимается в одну строку — полный текст виден при наведении указателя.</li>
 </ul></div>`,
     admin_guide: `<div class="instructions-content"><h1><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg> Руководство администратора</h1><h2><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg> Вся техника</h2><p>Добавление, редактирование, удаление устройств. Импорт/экспорт CSV, печать акта.</p><h2><svg class="icon" aria-hidden="true"><use href="#i-bar-chart"/></svg> Статистика</h2><p>По изделиям, статусам, пользователям. Контроль гарантийных сроков.</p></div>`,
-    dev_guide: `<div class="instructions-content"><h1><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg> Руководство разработчика</h1><p>Стек: ванильный JS (SPA) + Node.js. Данные в JSON-файлах.</p></div>`,
+    dev_guide: `<div class="instructions-content"><h1><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg> Руководство разработчика</h1><p>Стек: ванильный JS (SPA) + Node.js. Данные в JSON-файлах.</p><h2><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg> Добавить Копейку на рабочий стол</h2><ol><li>Убедитесь, что сервер запущен (<code>node server.js</code>).</li><li>На рабочем столе нажмите правой кнопкой мыши → <strong>Создать ярлык</strong>.</li><li>В поле «Укажите расположение объекта» вставьте:</li></ol><pre>${escapeHtml('"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --app=http://localhost:3000')}</pre><p>Ярлык откроет Копейку в отдельном окне без адресной строки и вкладок браузера — как отдельное приложение.</p></div>`,
   };
+  // Превращает HTML-инструкцию в набор стеклянных плиток-аккордеонов:
+  // заголовок раздела (h2) виден всегда, содержимое раскрывается по клику.
+  function renderInstructionCards(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    const content = tmp.querySelector('.instructions-content') || tmp;
+    const children = Array.from(content.children);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'instruction-cards';
+
+    // Шапка инструкции: h1 + вступительный текст до первого h2
+    let headerEl = null;
+    const headerKids = [];
+    let i = 0;
+    for (; i < children.length; i++) {
+      const el = children[i];
+      if (el.tagName === 'H1') {
+        headerKids.push(el);
+      } else if (el.tagName === 'H2') {
+        break;
+      } else {
+        headerKids.push(el);
+      }
+    }
+    if (headerKids.length) {
+      headerEl = document.createElement('div');
+      headerEl.className = 'instruction-hero';
+      headerKids.forEach(k => headerEl.appendChild(k));
+      wrap.appendChild(headerEl);
+    }
+
+    // Плитки по разделам h2
+    for (; i < children.length; i++) {
+      const el = children[i];
+      if (el.tagName !== 'H2') continue;
+      const card = document.createElement('section');
+      card.className = 'instruction-card';
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'instruction-card__header';
+      head.innerHTML = el.innerHTML;
+      head.setAttribute('aria-expanded', 'false');
+      const body = document.createElement('div');
+      body.className = 'instruction-card__body';
+      const inner = document.createElement('div');
+      inner.className = 'instruction-card__inner';
+      const content = document.createElement('div');
+      content.className = 'instruction-card__content';
+      // всё, что идёт после h2 до следующего h2
+      while (i + 1 < children.length && children[i + 1].tagName !== 'H2') {
+        i++;
+        content.appendChild(children[i]);
+      }
+      inner.appendChild(content);
+      body.appendChild(inner);
+      head.addEventListener('click', () => {
+        const open = card.classList.toggle('open');
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      card.appendChild(head);
+      card.appendChild(body);
+      wrap.appendChild(card);
+    }
+    return wrap;
+  }
+
   function switchInstructionTab(id) {
     if (
       (id === 'admin_guide' || id === 'dev_guide') &&
@@ -5213,7 +5374,10 @@
       .querySelectorAll('.instruction-tab')
       .forEach(t => t.classList.toggle('active', t.dataset.tab === id));
     const c = document.getElementById('instructionsContent');
-    if (c && instructionsContent[id]) c.innerHTML = instructionsContent[id];
+    if (c && instructionsContent[id]) {
+      c.innerHTML = '';
+      c.appendChild(renderInstructionCards(instructionsContent[id]));
+    }
   }
   function updateInstructionsTabs() {
     document
