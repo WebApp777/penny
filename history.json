@@ -365,5 +365,34 @@
     "device": "ECOSYS P2040dw",
     "id": "hist_1793051137574_x193rd",
     "timestamp": "2026-10-26T21:45:37.574Z"
+  },
+  {
+    "action": "create_contract",
+    "username": "admin",
+    "contractNumber": "1111",
+    "contractId": "ctr_1795030663179",
+    "id": "hist_1795030663181_6mjk4o",
+    "timestamp": "2026-11-18T19:37:43.181Z"
+  },
+  {
+    "action": "delete_contract",
+    "contractNumber": "000",
+    "contractId": "ctr_1793037379733",
+    "id": "hist_1795030668039_jio8x7",
+    "timestamp": "2026-11-18T19:37:48.039Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "qwerty",
+    "product": "n",
+    "device": "Коммутатор",
+    "id": "hist_1795030679266_cscqif",
+    "timestamp": "2026-11-18T19:37:59.266Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "qwerty",
+    "id": "hist_1795030686370_wjc17r",
+    "timestamp": "2026-11-18T19:38:06.370Z"
   }
 ]

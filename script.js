@@ -656,6 +656,7 @@
     initDeviceInfoModal();
     initFilterSummary();
     initDevicesSelection();
+    initCustomSelects();
     document.getElementById('recordRequest').value = getNextRequestNumber();
     document.getElementById('homePage').classList.add('active');
     if (dateTimeInterval) clearInterval(dateTimeInterval);
@@ -794,8 +795,17 @@
   });
   themeMenuItems.forEach(item => {
     item.addEventListener('click', () => {
+      // На время смены темы вешаем на <html> класс для плавных переходов.
+      // Принудительный reflow между добавлением класса и сменой темы нужен,
+      // чтобы браузер зафиксировал начальные значения и переход сработал.
+      document.documentElement.classList.add('theme-switching');
+      void document.documentElement.offsetWidth;
       applyTheme(item.dataset.themeValue);
       closeThemeMenu();
+      clearTimeout(themeMenu._themeT);
+      themeMenu._themeT = setTimeout(() => {
+        document.documentElement.classList.remove('theme-switching');
+      }, 450);
     });
   });
   // Меню отрисовано вне .side-panel (у панели overflow:hidden и backdrop-filter,
@@ -2220,6 +2230,7 @@
     if (form) {
       const newForm = form.cloneNode(true);
       form.parentNode.replaceChild(newForm, form);
+      reinitCustomSelects(newForm);
       document
         .getElementById('cancelAddRecordBtn')
         ?.addEventListener('click', closeAddRecordModal);
@@ -2583,6 +2594,8 @@
       const newForm = form.cloneNode(true);
       form.parentNode.replaceChild(newForm, form);
       // Форма клонируется — перепривязываем обработчики к новым элементам
+      // и пересоздаём кастомные дропдауны (клоны теряют обработчики)
+      reinitCustomSelects(newForm);
       document
         .getElementById('cancelAddDeviceBtn')
         ?.addEventListener('click', closeAddDeviceModal);
@@ -3150,6 +3163,160 @@
         loadRecordsPage(1, true);
       });
   }
+
+  // ===== Кастомные выпадающие списки (в стиле меню темы) =====
+  // Нативные <select> остаются в DOM невидимыми (хранят значение/опции,
+  // работают с существующим кодом: .value, события change, required-валидация).
+  // Поверх каждого рисуется стеклянный дропдаун, как у выбора темы.
+  // Список пунктов перестраивается при каждом открытии из актуальных
+  // option'ов нативного select — это автоматически учитывает динамическое
+  // наполнение (контракты, изделия, пользователи и т.д.).
+  const customSelectState = { current: null };
+
+  function buildCustomSelectMenu(cs) {
+    const sel = cs.querySelector('select');
+    const menu = cs.querySelector('.select-cs__menu');
+    if (!sel || !menu) return;
+    menu.innerHTML = '';
+    const opts = [...sel.options];
+    opts.forEach((opt, idx) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'select-cs__item';
+      if (opt.selected) item.classList.add('selected');
+      item.textContent = opt.textContent;
+      item.addEventListener('click', () => {
+        sel.selectedIndex = idx;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        cs.querySelector('.select-cs__trigger span').textContent =
+          opt.textContent;
+        cs.classList.remove('open', 'open-up');
+        if (customSelectState.current === cs) customSelectState.current = null;
+      });
+      menu.appendChild(item);
+    });
+  }
+
+  function closeCustomSelect() {
+    if (customSelectState.current) {
+      customSelectState.current.classList.remove('open', 'open-up');
+      customSelectState.current = null;
+    }
+  }
+
+  function upgradeSelectToCustom(select) {
+    if (!select || select.dataset.csBound) return;
+    if (select.closest('.select-cs')) return; // уже обёрнут
+    select.dataset.csBound = '1';
+
+    const cs = document.createElement('div');
+    cs.className = 'select-cs';
+    select.parentNode.insertBefore(cs, select);
+    cs.appendChild(select);
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'select-cs__trigger';
+    trigger.innerHTML =
+      '<span></span><span class="select-cs__arrow" aria-hidden="true"></span>';
+    cs.appendChild(trigger);
+
+    const menu = document.createElement('div');
+    menu.className = 'select-cs__menu';
+    menu.setAttribute('role', 'listbox');
+    cs.appendChild(menu);
+
+    const syncDisabled = () => {
+      cs.classList.toggle('disabled', Boolean(select.disabled));
+      trigger.disabled = Boolean(select.disabled);
+    };
+    syncDisabled();
+    new MutationObserver(syncDisabled).observe(select, {
+      attributes: true,
+      attributeFilter: ['disabled'],
+    });
+
+    const syncText = () => {
+      const opt = select.options[select.selectedIndex];
+      const span = trigger.querySelector('span');
+      if (span) span.textContent = opt ? opt.textContent : '';
+    };
+    syncText();
+    // Программные изменения значения (например, при восстановлении фильтров,
+    // наполнении селектов контрактов/изделий) — обновляем текст на триггере
+    select.addEventListener('change', syncText);
+    // Опции могут перестраиваться (populateContractSelects и т.п.)
+    new MutationObserver(syncText).observe(select, {
+      childList: true,
+      subtree: true,
+    });
+
+    trigger.addEventListener('click', e => {
+      e.stopPropagation();
+      if (select.disabled) return;
+      const willOpen = !cs.classList.contains('open');
+      closeCustomSelect();
+      if (willOpen) {
+        buildCustomSelectMenu(cs);
+        cs.classList.add('open');
+        // Если снизу мало места — раскрываем вверх
+        const rect = cs.getBoundingClientRect();
+        const menuH = menu.offsetHeight || 180;
+        if (rect.bottom + menuH > window.innerHeight - 8) {
+          cs.classList.add('open-up');
+        }
+        customSelectState.current = cs;
+      }
+    });
+    menu.addEventListener('click', e => e.stopPropagation());
+  }
+
+  function initCustomSelects(scope = document) {
+    scope
+      .querySelectorAll('select:not([data-cs-bound])')
+      .forEach(upgradeSelectToCustom);
+  }
+
+  // Клонированные формы (addRecordForm, addDeviceForm) содержат уже
+  // обёрнутые .select-cs без обработчиков. Разворачиваем их обратно
+  // в нативные select и строим дропдауны заново.
+  function reinitCustomSelects(scope) {
+    scope.querySelectorAll('.select-cs').forEach(cs => {
+      const sel = cs.querySelector('select');
+      if (sel) {
+        delete sel.dataset.csBound;
+        cs.parentNode.insertBefore(sel, cs);
+        cs.remove();
+      }
+    });
+    initCustomSelects(scope);
+  }
+
+  // Новые <select> появляются динамически: клонированные формы
+  // (addRecordForm, addDeviceForm), конструктор таблиц, кастомные секции.
+  const customSelectObserver = new MutationObserver(mutations => {
+    let needs = false;
+    mutations.forEach(m => {
+      m.addedNodes.forEach(n => {
+        if (
+          n.nodeType === 1 &&
+          (n.matches('select:not([data-cs-bound])') ||
+            n.querySelector &&
+            n.querySelector('select:not([data-cs-bound])'))
+        )
+          needs = true;
+      });
+    });
+    if (needs) initCustomSelects(document);
+  });
+  customSelectObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
+  document.addEventListener('click', closeCustomSelect);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeCustomSelect();
+  });
 
   function openEditModal(id) {
     const rec = records.find(r => r.id === id);
@@ -5450,6 +5617,7 @@
       if (!devicesAllLoaded && !devicesLoading)
         loadDevicesPage(devicesPage + 1);
     });
+    initCustomSelects();
     loadingScreen.classList.add('fade-out');
     setTimeout(() => loadingScreen.classList.add('hidden'), 450);
     if (!restoreSession()) authContainer.classList.remove('hidden');
