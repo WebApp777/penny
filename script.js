@@ -109,7 +109,7 @@
     });
   }
 
-  function showToast(message, type = 'success') {
+  function showToast(message, type = 'success', opts = {}) {
     let root = document.getElementById('toastRoot');
     if (!root) {
       root = document.createElement('div');
@@ -117,17 +117,37 @@
       root.className = 'toast-root';
       document.body.appendChild(root);
     }
+    const duration = opts.duration || 3400;
     const toast = document.createElement('div');
     toast.className = 'toast toast--' + (type === 'error' ? 'error' : 'success');
     const toastIcon =
       type === 'error' ? ICON('alert-triangle') : ICON('check-circle');
-    toast.innerHTML =
+    let inner =
       '<div class="toast__body">' +
       toastIcon +
       `<span>${message}</span>` +
-      '</div><div class="toast__life" aria-hidden="true"></div>';
+      '</div>';
+    if (opts.actionLabel) {
+      inner +=
+        `<button class="toast__action" type="button">${opts.actionLabel}</button>`;
+    }
+    inner += '<div class="toast__life" aria-hidden="true"></div>';
+    toast.innerHTML = inner;
+    // CSS-длительность жизни и задержка исчезновения
+    toast.style.setProperty('--toast-duration', duration + 'ms');
+    toast.style.setProperty(
+      '--toast-out-delay',
+      Math.max(0, duration - 350) + 'ms'
+    );
+    if (opts.onAction) {
+      toast.querySelector('.toast__action').addEventListener('click', () => {
+        clearTimeout(toast._t);
+        toast.remove();
+        opts.onAction();
+      });
+    }
     root.appendChild(toast);
-    setTimeout(() => toast.remove(), 3400);
+    toast._t = setTimeout(() => toast.remove(), duration);
   }
 
   // Эффект «волны» на главных кнопках при нажатии (делегирование)
@@ -344,9 +364,57 @@
     const inp = document.getElementById(inpId),
       sug = document.getElementById(sugId);
     if (!inp || !sug) return;
+    let activeIndex = -1;
+
+    const highlightActive = () => {
+      const items = [...sug.querySelectorAll('.suggestion-item')];
+      items.forEach((it, i) => it.classList.toggle('active', i === activeIndex));
+      if (items[activeIndex]) items[activeIndex].scrollIntoView({ block: 'nearest' });
+    };
+
+    const applyActive = () => {
+      const items = [...sug.querySelectorAll('.suggestion-item')];
+      const item = items[activeIndex];
+      if (!item) return;
+      const d = item._data;
+      if (d) {
+        cb(d);
+        sug.classList.remove('visible');
+        activeIndex = -1;
+      }
+    };
+
+    inp.addEventListener('keydown', function (e) {
+      if (!sug.classList.contains('visible')) return;
+      const items = [...sug.querySelectorAll('.suggestion-item')];
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIndex = activeIndex < items.length - 1 ? activeIndex + 1 : 0;
+        highlightActive();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIndex = activeIndex > 0 ? activeIndex - 1 : items.length - 1;
+        highlightActive();
+      } else if (e.key === 'Tab') {
+        // Одна подсказка — выбираем сразу; несколько — ту, что подсвечена
+        if (items.length === 1) activeIndex = 0;
+        if (activeIndex >= 0) {
+          e.preventDefault();
+          applyActive();
+        }
+      } else if (e.key === 'Enter') {
+        if (activeIndex >= 0) {
+          e.preventDefault();
+          applyActive();
+        }
+      }
+    });
+
     inp.addEventListener('input', function () {
       const v = this.value.trim();
       sug.innerHTML = '';
+      activeIndex = -1;
       if (!v) {
         sug.classList.remove('visible');
         return;
@@ -362,19 +430,28 @@
         results.forEach(d => {
           const div = document.createElement('div');
           div.className = 'suggestion-item';
+          div._data = d;
           div.innerHTML = `<strong>${escapeHtml(d.serialNumber)}</strong> — ${escapeHtml(d.product)} / ${escapeHtml(d.device)}`;
           div.addEventListener('mousedown', function (e) {
             e.preventDefault();
             cb(d);
             sug.classList.remove('visible');
+            activeIndex = -1;
           });
           sug.appendChild(div);
         });
+        // Если подсказка одна — сразу подсвечиваем (Tab автозаполнит),
+        // если несколько — пользователь выбирает стрелками
+        activeIndex = results.length === 1 ? 0 : -1;
+        highlightActive();
         sug.classList.add('visible');
       }, 300);
     });
     inp.addEventListener('blur', () =>
-      setTimeout(() => sug.classList.remove('visible'), 200)
+      setTimeout(() => {
+        sug.classList.remove('visible');
+        activeIndex = -1;
+      }, 200)
     );
     inp.addEventListener('focus', function () {
       if (this.value.trim()) this.dispatchEvent(new Event('input'));
@@ -400,6 +477,7 @@
         productSelect.appendChild(o);
       }
       productSelect.value = d.product;
+      refreshCustomSelect(productSelect);
     });
     // Серийный номер изменили вручную — «Где произошла поломка» от прежнего
     // устройства сбрасываем (заполнится при выборе из подсказок или при сохранении)
@@ -423,6 +501,7 @@
         replaceProductSelect.appendChild(o);
       }
       replaceProductSelect.value = d.product;
+      refreshCustomSelect(replaceProductSelect);
     });
     setupSuggestions(
       'editNewDeviceSerial',
@@ -548,6 +627,7 @@
         select.appendChild(o);
       });
       select.value = cv;
+      refreshCustomSelect(select);
     }
     const rp = document.getElementById('recordReplaceProduct');
     if (rp) {
@@ -560,6 +640,7 @@
         rp.appendChild(o);
       });
       rp.value = cv;
+      refreshCustomSelect(rp);
     }
     const fp = document.getElementById('filterProduct');
     if (fp) {
@@ -572,6 +653,7 @@
         fp.appendChild(o);
       });
       fp.value = cv;
+      refreshCustomSelect(fp);
     }
   }
 
@@ -589,6 +671,7 @@
         fu.appendChild(o);
       });
     fu.value = cv;
+    refreshCustomSelect(fu);
   }
 
   // Сессия: после входа обновление страницы не выкидывает из аккаунта
@@ -627,6 +710,14 @@
     const user = users[username];
     currentUser = username;
     currentUserRole = user ? user.role : 'user';
+    // При каждом входе показываем только «Главную»: сбрасываем раздел,
+    // оставшийся от предыдущей сессии, ДО отрисовки меню (иначе меню
+    // подсветит старый раздел, а на главном поле останутся две
+    // активные страницы)
+    activeNavId = 'home';
+    document
+      .querySelectorAll('.page-content')
+      .forEach(p => p.classList.remove('active'));
     updateUserUI();
     authContainer.classList.add('hidden');
     mainInterface.classList.add('visible');
@@ -2038,6 +2129,8 @@
     if (!confirm('Удалить?')) return;
     const rec = records.find(r => r.id === id);
     if (!rec) return;
+    // Снимок для кнопки «Восстановить» (случайное удаление)
+    const snapshot = JSON.parse(JSON.stringify(rec));
 
     const undoLog = Array.isArray(rec.deviceUndo)
       ? rec.deviceUndo.filter(e => e && e.op)
@@ -2188,6 +2281,26 @@
     await loadRecordsPage(1, true);
     await loadDevicesPage(1, true);
     await loadStatistics();
+
+    // Восстановление после случайного удаления
+    const restored = JSON.parse(JSON.stringify(snapshot));
+    delete restored.id;
+    delete restored.createdAt;
+    showToast('Заявка удалена', 'success', {
+      duration: 30000,
+      actionLabel: 'Восстановить',
+      onAction: async () => {
+        try {
+          await apiPost(API.records, restored);
+          await loadRecordsPage(1, true);
+          await loadDevicesPage(1, true);
+          await loadStatistics();
+          showToast('Заявка восстановлена');
+        } catch (e) {
+          alert('Не удалось восстановить заявку');
+        }
+      },
+    });
   }
 
   async function completeRecord(id) {
@@ -2740,6 +2853,7 @@
         el.appendChild(opt);
       });
       el.value = prev;
+      refreshCustomSelect(el);
     });
     const repairSel = document.getElementById('editRepairContract');
     if (repairSel) {
@@ -2752,6 +2866,7 @@
         repairSel.appendChild(opt);
       });
       repairSel.value = prev;
+      refreshCustomSelect(repairSel);
     }
     const filterSel = document.getElementById('filterContract');
     if (filterSel) {
@@ -2764,6 +2879,7 @@
         filterSel.appendChild(opt);
       });
       filterSel.value = prev;
+      refreshCustomSelect(filterSel);
     }
   }
   // При выборе контракта поставки заполняем «Основание поставки» и «Гарантия до»
@@ -2930,12 +3046,31 @@
     if (!c) return;
     if (!confirm(`Удалить контракт "${c.shortName || c.contractNumber}"?`))
       return;
+    // Снимок для кнопки «Восстановить» (случайное удаление)
+    const snapshot = JSON.parse(JSON.stringify(c));
     try {
       await apiDelete(API.contracts, { id });
       contracts = await apiGet(API.contracts);
       renderContractsTable();
       populateContractSelects();
-      showToast('Контракт удалён');
+      const restored = JSON.parse(JSON.stringify(snapshot));
+      delete restored.id;
+      delete restored.createdAt;
+      showToast('Контракт удалён', 'success', {
+        duration: 30000,
+        actionLabel: 'Восстановить',
+        onAction: async () => {
+          try {
+            await apiPost(API.contracts, restored);
+            contracts = await apiGet(API.contracts);
+            renderContractsTable();
+            populateContractSelects();
+            showToast('Контракт восстановлен');
+          } catch (e) {
+            alert('Не удалось восстановить контракт');
+          }
+        },
+      });
     } catch (e) {
       alert('Ошибка удаления контракта');
     }
@@ -3242,12 +3377,16 @@
       if (span) span.textContent = opt ? opt.textContent : '';
     };
     syncText();
-    // Программные изменения значения (например, при восстановлении фильтров,
-    // наполнении селектов контрактов/изделий) — обновляем текст на триггере
+    // Программные изменения значения (автозаполнение из подсказок,
+    // восстановление фильтров, populateContractSelects) событие change
+    // не генерируют. Отслеживаем и перестройку опций (childList), и смену
+    // выбранной опции (атрибут selected) — обновляем текст на триггере
     select.addEventListener('change', syncText);
-    // Опции — прямые дети select, поэтому subtree не нужен (меньше срабатываний)
     new MutationObserver(syncText).observe(select, {
       childList: true,
+      attributes: true,
+      attributeFilter: ['selected'],
+      subtree: true,
     });
 
     trigger.addEventListener('click', e => {
@@ -3274,6 +3413,18 @@
     scope
       .querySelectorAll('select:not([data-cs-bound])')
       .forEach(upgradeSelectToCustom);
+  }
+
+  // Программная установка select.value (автозаполнение, открытие модалок,
+  // наполнение опций) не генерирует событие change и не меняет атрибут
+  // selected — обновляем текст стеклянного триггера вручную.
+  function refreshCustomSelect(select) {
+    if (!select || !select.dataset.csBound) return;
+    const cs = select.closest('.select-cs');
+    if (!cs) return;
+    const span = cs.querySelector('.select-cs__trigger span');
+    const opt = select.options[select.selectedIndex];
+    if (span) span.textContent = opt ? opt.textContent : '';
   }
 
   // Клонированные формы (addRecordForm, addDeviceForm) содержат уже
@@ -3390,9 +3541,11 @@
     if (rec.status === 'replace' && rec.completed)
       displayStatus = 'replace_done';
     statusSelect.value = displayStatus;
+    refreshCustomSelect(statusSelect);
 
     sv('editRequestNumber', rec.requestNumber || '');
     sv('editImportance', rec.importance || '2');
+    refreshCustomSelect(document.getElementById('editImportance'));
     sv('editSerialNumber', rec.serialNumber || '');
     sv('editProduct', rec.product || '');
     sv('editTechType', rec.techType || '');
@@ -3421,8 +3574,10 @@
     sv('editNewDeviceSP', rec.newSPRequisites || '');
     sv('editNewDeviceLSI', rec.newLSIRequisites || '');
     const repairContractSelect = document.getElementById('editRepairContract');
-    if (repairContractSelect)
+    if (repairContractSelect) {
       repairContractSelect.value = rec.repairContract || '';
+      refreshCustomSelect(repairContractSelect);
+    }
 
     updateEditModalConditionalFields();
     document.getElementById('editModalOverlay').classList.add('active');
@@ -4271,7 +4426,10 @@
     sv('editDeviceSerial', dev.serialNumber);
     sv('editDeviceSupplyBasis', dev.supplyBasis);
     const contSel = document.getElementById('editDeviceSupplyContract');
-    if (contSel) contSel.value = dev.contractId || '';
+    if (contSel) {
+      contSel.value = dev.contractId || '';
+      refreshCustomSelect(contSel);
+    }
     sv('editDeviceSPRequisites', dev.spRequisites);
     sv('editDeviceLSIRequisites', dev.lsiRequisites);
     sv('editDeviceLocation', dev.location);
@@ -4787,11 +4945,30 @@
   }
   async function deleteDevice(id) {
     if (!confirm('Удалить?')) return;
+    const dev = devices.find(d => d.id === id);
+    const snapshot = dev ? { ...dev } : null;
     try {
       await apiDelete(API.devices, { id });
       selectedDevices.delete(id);
       await loadDevicesPage(1, true);
       updateProductSelect();
+      if (snapshot) {
+        const restored = { ...snapshot };
+        showToast('Устройство удалено', 'success', {
+          duration: 30000,
+          actionLabel: 'Восстановить',
+          onAction: async () => {
+            try {
+              await apiPost(API.devices, restored);
+              await loadDevicesPage(1, true);
+              updateProductSelect();
+              showToast('Устройство восстановлено');
+            } catch (e) {
+              alert('Не удалось восстановить устройство');
+            }
+          },
+        });
+      }
     } catch (e) {}
   }
 
@@ -5113,6 +5290,71 @@
     }
   }
 
+  // Корректный CSV-парсер: автоопределение разделителя (; или ,),
+  // поддержка кавычек, экранированных "" и переводов строк внутри полей.
+  // Позволяет импортировать файлы, изменённые вручную или сохранённые
+  // Excel'ем (он может использовать запятую как разделитель).
+  function parseCSV(text) {
+    // Убираем BOM (Excel иногда пишет его в начало)
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    // Нормализуем CRLF
+    text = text.replace(/\r\n/g, '\n');
+
+    // Определяем разделитель по первой строке: считаем ; и , вне кавычек,
+    // выбираем тот, которого больше
+    const countDelim = (s, d) => {
+      let n = 0,
+        q = false;
+      for (let k = 0; k < s.length; k++) {
+        const ch = s[k];
+        if (ch === '"') q = !q;
+        else if (!q && ch === d) n++;
+      }
+      return n;
+    };
+    const firstLine = text.split('\n')[0] || '';
+    const delim =
+      countDelim(firstLine, ';') >= countDelim(firstLine, ',') ? ';' : ',';
+
+    const rows = [];
+    let row = [],
+      field = '',
+      inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === delim) {
+        row.push(field);
+        field = '';
+      } else if (ch === '\n') {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = '';
+      } else {
+        field += ch;
+      }
+    }
+    if (field !== '' || row.length) {
+      row.push(field);
+      rows.push(row);
+    }
+    // Убираем пустые строки
+    return rows.filter(r => r.some(v => String(v).trim() !== ''));
+  }
+
   function initImportButtons() {
     const btn = document.getElementById('importDevicesBtn'),
       inp = document.getElementById('importFileInput');
@@ -5127,33 +5369,41 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = async function (ev) {
-        const lines = ev.target.result.split('\n');
-        if (lines.length < 2) {
+        const rows = parseCSV(ev.target.result || '');
+        if (rows.length < 2) {
           alert('Файл пуст');
           return;
         }
-        const headers = lines[0].replace(/"/g, '').split(';');
+        const headers = rows[0].map(h => h.trim());
+        const headerIndex = name => headers.findIndex(h => h === name);
+        const idx = {
+          product: headerIndex('Изделие'),
+          device: headerIndex('Устройство'),
+          serial: headerIndex('Серийный номер'),
+          supplyBasis: headerIndex('Основание поставки'),
+          spRequisites: headerIndex('Реквизиты СП'),
+          lsiRequisites: headerIndex('Реквизиты ЛСИ'),
+          location: headerIndex('Расположение'),
+          specs: headerIndex('Характеристики'),
+          notes: headerIndex('Примечание'),
+          warranty: headerIndex('Гарантия до'),
+        };
         let imported = 0;
-        for (let i = 1; i < lines.length; i++) {
-          if (!lines[i].trim()) continue;
-          const vals = lines[i].split(';').map(v => v.replace(/"/g, '').trim());
-          const dev = {};
-          headers.forEach((h, j) => {
-            if (h.trim() === 'Изделие') dev.product = vals[j] || '';
-            else if (h.trim() === 'Устройство') dev.device = vals[j] || '';
-            else if (h.trim() === 'Серийный номер')
-              dev.serialNumber = vals[j] || '';
-            else if (h.trim() === 'Основание поставки')
-              dev.supplyBasis = vals[j] || '';
-            else if (h.trim() === 'Реквизиты СП')
-              dev.spRequisites = vals[j] || '';
-            else if (h.trim() === 'Реквизиты ЛСИ')
-              dev.lsiRequisites = vals[j] || '';
-            else if (h.trim() === 'Расположение') dev.location = vals[j] || '';
-            else if (h.trim() === 'Характеристики') dev.specs = vals[j] || '';
-            else if (h.trim() === 'Примечание') dev.notes = vals[j] || '';
-            else if (h.trim() === 'Гарантия до') dev.warranty = vals[j] || '';
-          });
+        for (let i = 1; i < rows.length; i++) {
+          const vals = rows[i];
+          const get = j => (j >= 0 && vals[j] !== undefined ? vals[j].trim() : '');
+          const dev = {
+            product: get(idx.product),
+            device: get(idx.device),
+            serialNumber: get(idx.serial),
+            supplyBasis: get(idx.supplyBasis),
+            spRequisites: get(idx.spRequisites),
+            lsiRequisites: get(idx.lsiRequisites),
+            location: get(idx.location),
+            specs: get(idx.specs),
+            notes: get(idx.notes),
+            warranty: get(idx.warranty),
+          };
           if (dev.serialNumber) {
             try {
               await apiPost(API.devices, dev);

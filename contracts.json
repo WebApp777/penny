@@ -1,29 +1,15 @@
 [
   {
-    "shortName": "111",
-    "signDate": "2026-10-01",
+    "shortName": "цув",
+    "signDate": "1111-11-11",
     "contractNumber": "111",
-    "incomingRequisites": "111",
-    "workType": "Сервис",
-    "products": "СОИ201",
-    "warrantyMonths": 11,
-    "actDate": "2026-09-29",
-    "createdBy": "admin",
-    "id": "ctr_1793037413933",
-    "createdAt": "2026-10-26T17:56:53.933Z",
-    "updatedBy": "admin"
-  },
-  {
-    "shortName": "1",
-    "signDate": "2026-11-05",
-    "contractNumber": "1111",
     "incomingRequisites": "",
     "workType": "Сервис",
-    "products": "уку",
+    "products": "",
     "warrantyMonths": 0,
     "actDate": "",
     "createdBy": "admin",
-    "id": "ctr_1795030663179",
-    "createdAt": "2026-11-18T19:37:43.179Z"
+    "id": "ctr_1796468332063",
+    "createdAt": "2026-12-05T10:58:52.063Z"
   }
 ]

@@ -3,43 +3,26 @@
     "username": "admin",
     "requestNumber": "1",
     "importance": "2",
-    "status": "repair",
-    "serialNumber": "asdfg",
+    "status": "info",
+    "serialNumber": "вцву",
     "newSerialNumber": "",
-    "product": "Тест",
-    "techType": "Коммутатор",
+    "product": "",
+    "techType": "",
     "newTechType": "",
-    "location": "1",
+    "location": "",
     "newLocation": "",
-    "description": "www",
+    "description": "",
     "newSPRequisites": "",
     "newLSIRequisites": "",
-    "malfunctionDate": "2026-10-26T23:28",
-    "breakLocation": "",
-    "brokenLocation": "1",
+    "malfunctionDate": "",
+    "brokenLocation": "",
     "recoveryDate": "",
     "replaceSerial": "",
     "replaceProduct": "",
     "replaceType": "",
     "replaceLocation": "",
     "completed": true,
-    "deviceUndo": [
-      {
-        "op": "restore",
-        "id": "dev_1793046463935",
-        "serialNumber": "asdfg",
-        "values": {
-          "location": ""
-        }
-      }
-    ],
-    "id": "rec_1793046506810",
-    "createdAt": "2026-10-26T20:28:26.810Z",
-    "fullRecoveryDate": "2026-10-26T23:28",
-    "defectAct": "www",
-    "repairContract": "ctr_1793037413933",
-    "completedAt": "2026-10-26T20:28:53.033Z",
-    "newDeviceSerial": "",
-    "newDeviceType": ""
+    "id": "rec_1796468355156",
+    "createdAt": "2026-12-05T10:59:15.156Z"
   }
 ]

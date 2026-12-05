@@ -88,221 +88,6 @@
     "timestamp": "2026-10-26T20:27:58.010Z"
   },
   {
-    "action": "create_record",
-    "recordId": "rec_1793046506810",
-    "username": "admin",
-    "requestNumber": "1",
-    "importance": "2",
-    "serialNumber": "asdfg",
-    "newSerialNumber": "",
-    "replaceSerial": "",
-    "product": "Тест",
-    "techType": "Коммутатор",
-    "location": "1",
-    "newLocation": "",
-    "description": "www",
-    "malfunctionDate": "2026-10-26T23:28",
-    "brokenLocation": "1",
-    "breakLocation": "",
-    "recoveryDate": "",
-    "replaceProduct": "",
-    "replaceType": "",
-    "replaceLocation": "",
-    "newSPRequisites": "",
-    "newLSIRequisites": "",
-    "status": "malfunction",
-    "newStatus": "malfunction",
-    "oldCompleted": false,
-    "newCompleted": false,
-    "changes": {
-      "username": "admin",
-      "requestNumber": "1",
-      "importance": "2",
-      "status": "malfunction",
-      "serialNumber": "asdfg",
-      "newSerialNumber": "",
-      "product": "Тест",
-      "techType": "Коммутатор",
-      "newTechType": "",
-      "location": "1",
-      "newLocation": "",
-      "description": "www",
-      "newSPRequisites": "",
-      "newLSIRequisites": "",
-      "malfunctionDate": "2026-10-26T23:28",
-      "breakLocation": "",
-      "brokenLocation": "1",
-      "recoveryDate": "",
-      "replaceSerial": "",
-      "replaceProduct": "",
-      "replaceType": "",
-      "replaceLocation": "",
-      "completed": false,
-      "deviceUndo": [
-        {
-          "op": "restore",
-          "id": "dev_1793046463935",
-          "serialNumber": "asdfg",
-          "values": {
-            "location": ""
-          }
-        }
-      ],
-      "id": "rec_1793046506810",
-      "createdAt": "2026-10-26T20:28:26.810Z"
-    },
-    "id": "hist_1793046506811_m7t82v",
-    "timestamp": "2026-10-26T20:28:26.811Z"
-  },
-  {
-    "action": "update_record",
-    "recordId": "rec_1793046506810",
-    "username": "admin",
-    "requestNumber": "1",
-    "importance": "2",
-    "serialNumber": "asdfg",
-    "newSerialNumber": "",
-    "replaceSerial": "",
-    "newDeviceSerial": "",
-    "newDeviceType": "",
-    "product": "Тест",
-    "techType": "Коммутатор",
-    "location": "1",
-    "newLocation": "",
-    "description": "www",
-    "malfunctionDate": "2026-10-26T23:28",
-    "brokenLocation": "1",
-    "breakLocation": "",
-    "recoveryDate": "",
-    "fullRecoveryDate": "",
-    "replaceProduct": "",
-    "replaceType": "",
-    "replaceLocation": "",
-    "defectAct": "www",
-    "repairContract": "ctr_1793037413933",
-    "newSPRequisites": "",
-    "newLSIRequisites": "",
-    "oldStatus": "malfunction",
-    "newStatus": "repair",
-    "status": "repair",
-    "oldCompleted": false,
-    "newCompleted": false,
-    "statusChanged": true,
-    "completedChanged": false,
-    "changes": {
-      "id": "rec_1793046506810",
-      "requestNumber": "1",
-      "importance": "2",
-      "status": "repair",
-      "serialNumber": "asdfg",
-      "newSerialNumber": "",
-      "product": "Тест",
-      "techType": "Коммутатор",
-      "newTechType": "",
-      "location": "1",
-      "newLocation": "",
-      "description": "www",
-      "newSPRequisites": "",
-      "newLSIRequisites": "",
-      "malfunctionDate": "2026-10-26T23:28",
-      "breakLocation": "",
-      "brokenLocation": "1",
-      "recoveryDate": "",
-      "fullRecoveryDate": "",
-      "replaceSerial": "",
-      "replaceProduct": "",
-      "replaceType": "",
-      "replaceLocation": "",
-      "defectAct": "www",
-      "repairContract": "ctr_1793037413933",
-      "completed": false,
-      "completedAt": null,
-      "newDeviceSerial": "",
-      "newDeviceType": "",
-      "deviceUndo": [
-        {
-          "op": "restore",
-          "id": "dev_1793046463935",
-          "serialNumber": "asdfg",
-          "values": {
-            "location": ""
-          }
-        }
-      ]
-    },
-    "id": "hist_1793046529718_rsuaom",
-    "timestamp": "2026-10-26T20:28:49.718Z"
-  },
-  {
-    "action": "update_record",
-    "recordId": "rec_1793046506810",
-    "username": "admin",
-    "requestNumber": "1",
-    "importance": "2",
-    "serialNumber": "asdfg",
-    "newSerialNumber": "",
-    "replaceSerial": "",
-    "newDeviceSerial": "",
-    "newDeviceType": "",
-    "product": "Тест",
-    "techType": "Коммутатор",
-    "location": "1",
-    "newLocation": "",
-    "description": "www",
-    "malfunctionDate": "2026-10-26T23:28",
-    "brokenLocation": "1",
-    "breakLocation": "",
-    "recoveryDate": "",
-    "fullRecoveryDate": "2026-10-26T23:28",
-    "replaceProduct": "",
-    "replaceType": "",
-    "replaceLocation": "",
-    "defectAct": "www",
-    "repairContract": "ctr_1793037413933",
-    "newSPRequisites": "",
-    "newLSIRequisites": "",
-    "oldStatus": "repair",
-    "newStatus": "repair",
-    "status": "repair",
-    "oldCompleted": false,
-    "newCompleted": true,
-    "statusChanged": false,
-    "completedChanged": true,
-    "changes": {
-      "id": "rec_1793046506810",
-      "requestNumber": "1",
-      "importance": "2",
-      "status": "repair",
-      "serialNumber": "asdfg",
-      "newSerialNumber": "",
-      "product": "Тест",
-      "techType": "Коммутатор",
-      "newTechType": "",
-      "location": "1",
-      "newLocation": "",
-      "description": "www",
-      "newSPRequisites": "",
-      "newLSIRequisites": "",
-      "malfunctionDate": "2026-10-26T23:28",
-      "breakLocation": "",
-      "brokenLocation": "1",
-      "recoveryDate": "",
-      "fullRecoveryDate": "2026-10-26T23:28",
-      "replaceSerial": "",
-      "replaceProduct": "",
-      "replaceType": "",
-      "replaceLocation": "",
-      "defectAct": "www",
-      "repairContract": "ctr_1793037413933",
-      "completed": true,
-      "completedAt": "2026-10-26T20:28:53.033Z",
-      "newDeviceSerial": "",
-      "newDeviceType": ""
-    },
-    "id": "hist_1793046533038_y4t144",
-    "timestamp": "2026-10-26T20:28:53.038Z"
-  },
-  {
     "action": "update_contract",
     "username": "admin",
     "contractNumber": "111",
@@ -394,5 +179,371 @@
     "serialNumber": "qwerty",
     "id": "hist_1795030686370_wjc17r",
     "timestamp": "2026-11-18T19:38:06.370Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertegbrtgtr",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796465183967_krj8uw",
+    "timestamp": "2026-12-05T10:06:23.967Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertertertehrbr",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796465183973_00kosb",
+    "timestamp": "2026-12-05T10:06:23.973Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "erterterteht",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796465183978_i9y6k2",
+    "timestamp": "2026-12-05T10:06:23.978Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertertertertge",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796465183983_a5ziqa",
+    "timestamp": "2026-12-05T10:06:23.983Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertertertrtwwt",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796465183988_asoafv",
+    "timestamp": "2026-12-05T10:06:23.988Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "rretr",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796465183992_n8kyzd",
+    "timestamp": "2026-12-05T10:06:23.992Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "asdfg",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796465183997_pqmt5s",
+    "timestamp": "2026-12-05T10:06:23.997Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "asdfgwwwww",
+    "product": "Тест",
+    "device": "Коммутатор",
+    "id": "hist_1796465184001_zyvwcv",
+    "timestamp": "2026-12-05T10:06:24.001Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "asdfgwwwww",
+    "id": "hist_1796465192275_63if56",
+    "timestamp": "2026-12-05T10:06:32.275Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "asdfg",
+    "id": "hist_1796465334798_m71m1k",
+    "timestamp": "2026-12-05T10:08:54.798Z"
+  },
+  {
+    "action": "update_device",
+    "serialNumber": "asdfg",
+    "changes": {
+      "id": "dev_1793046463935",
+      "serialNumber": "asdfg",
+      "product": "Тест",
+      "device": "Коммутатор",
+      "supplyBasis": "№000 — 000",
+      "contractId": "",
+      "spRequisites": "12321",
+      "lsiRequisites": "12321",
+      "location": "111",
+      "specs": "",
+      "warranty": "2027-08-29",
+      "notes": ""
+    },
+    "id": "hist_1796466818660_ifv617",
+    "timestamp": "2026-12-05T10:33:38.660Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "rretr",
+    "id": "hist_1796467666955_6ihu2r",
+    "timestamp": "2026-12-05T10:47:46.955Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertertertrtwwt",
+    "id": "hist_1796467668840_tpawsu",
+    "timestamp": "2026-12-05T10:47:48.840Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertertertertge",
+    "id": "hist_1796467670293_rqwlrt",
+    "timestamp": "2026-12-05T10:47:50.293Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "erterterteht",
+    "id": "hist_1796467672651_bavu7j",
+    "timestamp": "2026-12-05T10:47:52.651Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertertertehrbr",
+    "id": "hist_1796467674795_zkn58g",
+    "timestamp": "2026-12-05T10:47:54.795Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertegbrtgtr",
+    "id": "hist_1796467676026_k95e9l",
+    "timestamp": "2026-12-05T10:47:56.026Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertegbrtgtr",
+    "id": "hist_1796467677505_y0sgu1",
+    "timestamp": "2026-12-05T10:47:57.505Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertertertehrbr",
+    "id": "hist_1796467678859_mharrv",
+    "timestamp": "2026-12-05T10:47:58.859Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "erterterteht",
+    "id": "hist_1796467688905_qqk6kb",
+    "timestamp": "2026-12-05T10:48:08.905Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertertertertge",
+    "id": "hist_1796467690659_bf9b1b",
+    "timestamp": "2026-12-05T10:48:10.659Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "ertertertrtwwt",
+    "id": "hist_1796467692267_dpo4bm",
+    "timestamp": "2026-12-05T10:48:12.267Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "rretr",
+    "id": "hist_1796467693696_wvki0y",
+    "timestamp": "2026-12-05T10:48:13.696Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "asdfg",
+    "id": "hist_1796467694995_wp9ewu",
+    "timestamp": "2026-12-05T10:48:14.995Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "asdfg",
+    "id": "hist_1796467696457_qvddze",
+    "timestamp": "2026-12-05T10:48:16.457Z"
+  },
+  {
+    "action": "delete_contract",
+    "contractNumber": "1111",
+    "contractId": "ctr_1795030663179",
+    "id": "hist_1796467699487_rytu82",
+    "timestamp": "2026-12-05T10:48:19.487Z"
+  },
+  {
+    "action": "delete_contract",
+    "contractNumber": "111",
+    "contractId": "ctr_1793037413933",
+    "id": "hist_1796467701390_whc067",
+    "timestamp": "2026-12-05T10:48:21.390Z"
+  },
+  {
+    "action": "create_contract",
+    "username": "admin",
+    "contractNumber": "32432",
+    "contractId": "ctr_1796467729217",
+    "id": "hist_1796467729219_mdzi2y",
+    "timestamp": "2026-12-05T10:48:49.219Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "wfwefew",
+    "product": "ewr",
+    "device": "wfwef",
+    "id": "hist_1796467749271_82ce96",
+    "timestamp": "2026-12-05T10:49:09.271Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "wfwefew",
+    "id": "hist_1796467762790_33tu78",
+    "timestamp": "2026-12-05T10:49:22.790Z"
+  },
+  {
+    "action": "delete_contract",
+    "contractNumber": "32432",
+    "contractId": "ctr_1796467729217",
+    "id": "hist_1796467771124_ooht8l",
+    "timestamp": "2026-12-05T10:49:31.124Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "уцауц",
+    "product": "ewr",
+    "device": "уццау",
+    "id": "hist_1796468164546_phd9jx",
+    "timestamp": "2026-12-05T10:56:04.546Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "уцауц",
+    "id": "hist_1796468172986_bdhet8",
+    "timestamp": "2026-12-05T10:56:12.986Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "уцауц",
+    "product": "ewr",
+    "device": "уццау",
+    "id": "hist_1796468180523_0oqljc",
+    "timestamp": "2026-12-05T10:56:20.523Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "уцауц",
+    "id": "hist_1796468185724_hwl5ug",
+    "timestamp": "2026-12-05T10:56:25.724Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "уцауц",
+    "product": "ewr",
+    "device": "уццау",
+    "id": "hist_1796468186840_7vbym4",
+    "timestamp": "2026-12-05T10:56:26.840Z"
+  },
+  {
+    "action": "create_contract",
+    "username": "admin",
+    "contractNumber": "23",
+    "contractId": "ctr_1796468201755",
+    "id": "hist_1796468201757_luj92d",
+    "timestamp": "2026-12-05T10:56:41.757Z"
+  },
+  {
+    "action": "delete_contract",
+    "contractNumber": "23",
+    "contractId": "ctr_1796468201755",
+    "id": "hist_1796468206474_xtx7jk",
+    "timestamp": "2026-12-05T10:56:46.474Z"
+  },
+  {
+    "action": "create_contract",
+    "username": "admin",
+    "contractNumber": "111",
+    "contractId": "ctr_1796468326884",
+    "id": "hist_1796468326885_x12vdj",
+    "timestamp": "2026-12-05T10:58:46.885Z"
+  },
+  {
+    "action": "delete_contract",
+    "contractNumber": "111",
+    "contractId": "ctr_1796468326884",
+    "id": "hist_1796468330239_f9t2pw",
+    "timestamp": "2026-12-05T10:58:50.239Z"
+  },
+  {
+    "action": "create_contract",
+    "username": "admin",
+    "contractNumber": "111",
+    "contractId": "ctr_1796468332063",
+    "id": "hist_1796468332064_zh4c3j",
+    "timestamp": "2026-12-05T10:58:52.064Z"
+  },
+  {
+    "action": "create_record",
+    "recordId": "rec_1796468355156",
+    "username": "admin",
+    "requestNumber": "1",
+    "importance": "2",
+    "serialNumber": "вцву",
+    "newSerialNumber": "",
+    "replaceSerial": "",
+    "product": "",
+    "techType": "",
+    "location": "",
+    "newLocation": "",
+    "description": "",
+    "malfunctionDate": "",
+    "brokenLocation": "",
+    "recoveryDate": "",
+    "replaceProduct": "",
+    "replaceType": "",
+    "replaceLocation": "",
+    "newSPRequisites": "",
+    "newLSIRequisites": "",
+    "status": "info",
+    "newStatus": "info",
+    "oldCompleted": false,
+    "newCompleted": true,
+    "changes": {
+      "username": "admin",
+      "requestNumber": "1",
+      "importance": "2",
+      "status": "info",
+      "serialNumber": "вцву",
+      "newSerialNumber": "",
+      "product": "",
+      "techType": "",
+      "newTechType": "",
+      "location": "",
+      "newLocation": "",
+      "description": "",
+      "newSPRequisites": "",
+      "newLSIRequisites": "",
+      "malfunctionDate": "",
+      "brokenLocation": "",
+      "recoveryDate": "",
+      "replaceSerial": "",
+      "replaceProduct": "",
+      "replaceType": "",
+      "replaceLocation": "",
+      "completed": true,
+      "id": "rec_1796468355156",
+      "createdAt": "2026-12-05T10:59:15.156Z"
+    },
+    "id": "hist_1796468355158_9fmsf0",
+    "timestamp": "2026-12-05T10:59:15.158Z"
+  },
+  {
+    "action": "delete_device",
+    "serialNumber": "уцауц",
+    "id": "hist_1796468359285_u6iuhg",
+    "timestamp": "2026-12-05T10:59:19.285Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "уцауц",
+    "product": "ewr",
+    "device": "уццау",
+    "id": "hist_1796468369154_aupao4",
+    "timestamp": "2026-12-05T10:59:29.154Z"
   }
 ]
