@@ -3245,10 +3245,9 @@
     // Программные изменения значения (например, при восстановлении фильтров,
     // наполнении селектов контрактов/изделий) — обновляем текст на триггере
     select.addEventListener('change', syncText);
-    // Опции могут перестраиваться (populateContractSelects и т.п.)
+    // Опции — прямые дети select, поэтому subtree не нужен (меньше срабатываний)
     new MutationObserver(syncText).observe(select, {
       childList: true,
-      subtree: true,
     });
 
     trigger.addEventListener('click', e => {
@@ -3294,20 +3293,31 @@
 
   // Новые <select> появляются динамически: клонированные формы
   // (addRecordForm, addDeviceForm), конструктор таблиц, кастомные секции.
+  // Обрабатываем ТОЛЬКО добавленные узлы, без полного сканирования документа:
+  // это важно для производительности (childList-мутации случаются часто —
+  // тосты, ripple, бесконечный скролл, перерисовка таблиц).
   const customSelectObserver = new MutationObserver(mutations => {
-    let needs = false;
+    const pending = [];
+    const collect = node => {
+      if (node.nodeType !== 1) return;
+      // Игнорируем всё, что добавляется внутри уже готовых обёрток
+      // (триггеры, меню, option'ы): это наши собственные мутации,
+      // им не нужна повторная инициализация.
+      if (node.closest && node.closest('.select-cs')) return;
+      if (node.matches && node.matches('select:not([data-cs-bound])')) {
+        pending.push(node);
+        return;
+      }
+      if (node.querySelectorAll) {
+        node.querySelectorAll('select:not([data-cs-bound])').forEach(s => {
+          pending.push(s);
+        });
+      }
+    };
     mutations.forEach(m => {
-      m.addedNodes.forEach(n => {
-        if (
-          n.nodeType === 1 &&
-          (n.matches('select:not([data-cs-bound])') ||
-            n.querySelector &&
-            n.querySelector('select:not([data-cs-bound])'))
-        )
-          needs = true;
-      });
+      m.addedNodes.forEach(collect);
     });
-    if (needs) initCustomSelects(document);
+    pending.forEach(upgradeSelectToCustom);
   });
   customSelectObserver.observe(document.body, {
     childList: true,
