@@ -518,6 +518,17 @@
                 </svg>
                 Акт
               </button>
+              <button id="uploadDocBtn" class="export-btn doc-btn">
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-upload" />
+                </svg>
+                Загрузить документ
+              </button>
+              <input
+                type="file"
+                id="uploadDocFileInput"
+                style="display: none"
+              />
               <span class="selection-info" id="devicesSelectionInfo">
                 Выбрано: <b id="devicesSelectedCount">0</b> — экспорт и акт
                 только для них
@@ -1918,6 +1929,7 @@
         <div class="device-info-layout" id="deviceInfoContent">
           <div class="device-data-col" id="deviceDataColumn"></div>
           <div class="device-history-col" id="deviceTimelineColumn"></div>
+          <div class="device-docs-col" id="deviceDocsColumn"></div>
         </div>
       </div>
     </div>

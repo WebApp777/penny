@@ -10,6 +10,10 @@ const DEVICES_FILE = path.join(__dirname, 'devices.json');
 const HISTORY_FILE = path.join(__dirname, 'history.json');
 const CONTRACTS_FILE = path.join(__dirname, 'contracts.json');
 
+const DOCUMENTS_DIR = path.join(__dirname, 'documents');
+if (!fs.existsSync(DOCUMENTS_DIR)) fs.mkdirSync(DOCUMENTS_DIR);
+const DOCUMENTS_FILE = path.join(__dirname, 'documents.json');
+
 const SECTIONS_DIR = path.join(__dirname, 'sections');
 if (!fs.existsSync(SECTIONS_DIR)) fs.mkdirSync(SECTIONS_DIR);
 
@@ -79,10 +83,12 @@ if (!fs.existsSync(HISTORY_FILE))
   fs.writeFileSync(HISTORY_FILE, JSON.stringify([], null, 2));
 if (!fs.existsSync(CONTRACTS_FILE))
   fs.writeFileSync(CONTRACTS_FILE, JSON.stringify([], null, 2));
+if (!fs.existsSync(DOCUMENTS_FILE))
+  fs.writeFileSync(DOCUMENTS_FILE, JSON.stringify([], null, 2));
 
 function addHistoryEntry(entry) {
   try {
-    const history = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf-8'));
+    const history = readJSON(HISTORY_FILE);
     entry.id =
       entry.id ||
       'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
@@ -184,9 +190,19 @@ const mimeTypes = {
 };
 
 // Вспомогательные функции для пагинации и фильтрации
+// JSON-файлы кэшируются в памяти: при чтении отдаём кэш, при записи —
+// обновляем и кэш, и файл. Для пользователя поведение не меняется
+// (данные те же), но сервер перестаёт читать/парсить весь файл
+// на каждый запрос — это основная причина тормозов при росте данных.
+const jsonCache = new Map(); // filePath -> parsed data
+let statsCache = null; // результат computeStatistics (сбрасывается при записи)
+
 function readJSON(filePath) {
+  if (jsonCache.has(filePath)) return jsonCache.get(filePath);
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    jsonCache.set(filePath, data);
+    return data;
   } catch (e) {
     return [];
   }
@@ -206,6 +222,11 @@ function writeJSON(filePath, data) {
     fs.closeSync(fd);
   }
   fs.renameSync(tmpPath, filePath);
+  jsonCache.set(filePath, data);
+  // Изменились данные, от которых зависит статистика — сбрасываем её кэш
+  if (filePath === DEVICES_FILE || filePath === RECORDS_FILE) {
+    statsCache = null;
+  }
 }
 
 // Дата окончания гарантии по контракту: акт (п.8) + срок гарантии (п.7).
@@ -453,6 +474,10 @@ function searchDevices(query) {
 }
 
 function computeStatistics() {
+  // Кэшируем результат: статистика пересчитывается только когда данные
+  // (устройства/заявки) меняются. Для пользователя значения те же,
+  // но повторные запросы не гоняют сервер по всем записям.
+  if (statsCache) return statsCache;
   const devices = readJSON(DEVICES_FILE);
   const records = readJSON(RECORDS_FILE);
 
@@ -544,6 +569,7 @@ function computeStatistics() {
     (a, b) => new Date(a.warranty) - new Date(b.warranty)
   );
 
+  statsCache = stats;
   return stats;
 }
 
@@ -1061,6 +1087,128 @@ const server = http.createServer((req, res) => {
           res.end(JSON.stringify({ error: 'Ошибка' }));
         }
       });
+      return;
+    }
+  }
+
+  // === DOCUMENTS (прикреплённые файлы устройств) ===
+  if (pathname === '/penny/documents') {
+    if (req.method === 'GET') {
+      const docs = readJSON(DOCUMENTS_FILE);
+      const deviceId = query.deviceId;
+      const result = deviceId
+        ? docs.filter(d => d.deviceIds && d.deviceIds.includes(deviceId))
+        : docs;
+      // Не отдаём содержимое — только метаданные для списка
+      const meta = result.map(d => ({
+        id: d.id,
+        fileName: d.fileName,
+        mime: d.mime,
+        size: d.size,
+        uploadedBy: d.uploadedBy,
+        createdAt: d.createdAt,
+      }));
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(meta));
+      return;
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', chunk => (body += chunk));
+      req.on('end', () => {
+        try {
+          const d = JSON.parse(body);
+          const deviceIds = Array.isArray(d.deviceIds)
+            ? d.deviceIds.filter(Boolean)
+            : [];
+          const fileName = String(d.fileName || 'document');
+          const mime = String(d.mime || 'application/octet-stream');
+          const base64 = String(d.dataBase64 || '');
+          if (!deviceIds.length || !base64) {
+            res.writeHead(400);
+            res.end(JSON.stringify({ error: 'Нет устройств или данных файла' }));
+            return;
+          }
+          const id = 'doc_' + Date.now();
+          const safeName = fileName.replace(/[^\w.\- ]/g, '_').slice(0, 120);
+          const storedPath = path.join(DOCUMENTS_DIR, id + '_' + safeName);
+          const buffer = Buffer.from(base64, 'base64');
+          fs.writeFileSync(storedPath, buffer);
+          const docs = readJSON(DOCUMENTS_FILE);
+          docs.push({
+            id,
+            deviceIds,
+            fileName,
+            mime,
+            size: buffer.length,
+            storedPath,
+            uploadedBy: d.uploadedBy || '',
+            createdAt: new Date().toISOString(),
+          });
+          writeJSON(DOCUMENTS_FILE, docs);
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              success: true,
+              document: { id, fileName, mime, size: buffer.length },
+            })
+          );
+        } catch (e) {
+          res.writeHead(400);
+          res.end(JSON.stringify({ error: 'Неверные данные' }));
+        }
+      });
+      return;
+    }
+    if (req.method === 'DELETE') {
+      let body = '';
+      req.on('data', chunk => (body += chunk));
+      req.on('end', () => {
+        try {
+          const { id } = JSON.parse(body);
+          let docs = readJSON(DOCUMENTS_FILE);
+          const doc = docs.find(x => x.id === id);
+          docs = docs.filter(x => x.id !== id);
+          writeJSON(DOCUMENTS_FILE, docs);
+          if (doc && doc.storedPath) {
+            try {
+              fs.unlinkSync(doc.storedPath);
+            } catch (e) {}
+          }
+          res.writeHead(200);
+          res.end(JSON.stringify({ success: true }));
+        } catch (e) {
+          res.writeHead(400);
+          res.end(JSON.stringify({ error: 'Ошибка' }));
+        }
+      });
+      return;
+    }
+  }
+
+  // Скачивание/просмотр документа по id
+  if (pathname === '/penny/documents/download') {
+    if (req.method === 'GET') {
+      try {
+        const docs = readJSON(DOCUMENTS_FILE);
+        const doc = docs.find(x => x.id === query.id);
+        if (!doc || !doc.storedPath || !fs.existsSync(doc.storedPath)) {
+          res.writeHead(404);
+          res.end('Not Found');
+          return;
+        }
+        const contentType = doc.mime || 'application/octet-stream';
+        const filename = doc.fileName || 'document';
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Disposition':
+            'inline; filename="' + filename.replace(/"/g, '') + '"',
+        });
+        fs.createReadStream(doc.storedPath).pipe(res);
+      } catch (e) {
+        res.writeHead(500);
+        res.end();
+      }
       return;
     }
   }

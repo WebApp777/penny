@@ -545,5 +545,69 @@
     "device": "уццау",
     "id": "hist_1796468369154_aupao4",
     "timestamp": "2026-12-05T10:59:29.154Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertegbrtgtr",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796468940502_wfw5n1",
+    "timestamp": "2026-12-05T11:09:00.502Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertertertehrbr",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796468940509_vaezt1",
+    "timestamp": "2026-12-05T11:09:00.509Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "erterterteht",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796468940515_k8yy3m",
+    "timestamp": "2026-12-05T11:09:00.515Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertertertertge",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796468940520_4qevl3",
+    "timestamp": "2026-12-05T11:09:00.520Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "ertertertrtwwt",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796468940526_2sx3v5",
+    "timestamp": "2026-12-05T11:09:00.526Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "rretr",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796468940532_f0y3zj",
+    "timestamp": "2026-12-05T11:09:00.532Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "asdfg",
+    "product": "Тест",
+    "device": "ECOSYS P2040dw",
+    "id": "hist_1796468940538_8e4m2x",
+    "timestamp": "2026-12-05T11:09:00.538Z"
+  },
+  {
+    "action": "create_device",
+    "serialNumber": "asdfgwwwww",
+    "product": "Тест",
+    "device": "Коммутатор",
+    "id": "hist_1796468940543_2alzt0",
+    "timestamp": "2026-12-05T11:09:00.543Z"
   }
 ]

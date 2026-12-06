@@ -21,6 +21,7 @@
     history: '/penny/history',
     backup: '/penny/backup',
     contracts: '/penny/contracts',
+    documents: '/penny/documents',
   };
 
   const STATUS_LABELS = {
@@ -741,6 +742,7 @@
     initCreateSectionModal();
     initExportButtons();
     initImportButtons();
+    initDocUpload();
     initAddRecordModal();
     initAddDeviceModal();
     initContractModals();
@@ -4882,6 +4884,79 @@
       html += '</div>';
       timelineCol.innerHTML = html;
     }
+
+    // Документы устройства — справа от истории
+    const docsCol = document.getElementById('deviceDocsColumn');
+    if (docsCol) {
+      const isAdmin = currentUserRole === 'admin';
+      const renderDocs = docsList => {
+        if (!docsList.length) {
+          docsCol.innerHTML = `<h3 style="margin-bottom:1rem;">${ICON('file')} Документы</h3><p class="device-docs-empty">Нет документов</p>`;
+          return;
+        }
+        docsCol.innerHTML =
+          `<h3 style="margin-bottom:1rem;">${ICON('file')} Документы</h3>` +
+          docsList
+            .map(
+              d =>
+                `<div class="device-doc-item"><a class="device-doc-link" href="${API.documents}/download?id=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">${ICON('download')} <span>${escapeHtml(d.fileName)}</span></a><span class="device-doc-meta">${new Date(d.createdAt).toLocaleDateString('ru-RU')}</span>${isAdmin ? `<button type="button" class="device-doc-del" title="Удалить документ" data-doc-id="${escapeHtml(d.id)}">${ICON('trash')}</button>` : ''}</div>`
+            )
+            .join('');
+        if (isAdmin) {
+          docsCol.querySelectorAll('.device-doc-del').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const docId = btn.dataset.docId;
+              if (!confirm('Удалить документ?')) return;
+              const docMeta = docsList.find(x => x.id === docId);
+              // Снимок для кнопки «Восстановить» (случайное удаление):
+              // сохраняем метаданные и содержимое файла до удаления
+              const snapshot =
+                docMeta && docMeta.id
+                  ? {
+                      deviceIds: docMeta.deviceIds || [dev.id],
+                      fileName: docMeta.fileName || 'document',
+                      mime: docMeta.mime || 'application/octet-stream',
+                      dataBase64: await readDocumentBase64(docId),
+                    }
+                  : null;
+              try {
+                await apiDelete(API.documents, { id: docId });
+                const next = (await getDeviceDocuments(dev.id)).filter(
+                  x => x.id !== docId
+                );
+                renderDocs(next);
+                if (snapshot && snapshot.dataBase64) {
+                  showToast('Документ удалён', 'success', {
+                    duration: 30000,
+                    actionLabel: 'Восстановить',
+                    onAction: async () => {
+                      try {
+                        await apiPost(API.documents, {
+                          ...snapshot,
+                          uploadedBy: currentUser,
+                        });
+                        renderDocs(await getDeviceDocuments(dev.id));
+                        showToast('Документ восстановлен');
+                      } catch (ex) {
+                        alert('Не удалось восстановить документ');
+                      }
+                    },
+                  });
+                } else {
+                  showToast('Документ удалён');
+                }
+              } catch (e) {
+                alert('Не удалось удалить документ');
+              }
+            });
+          });
+        }
+      };
+      docsCol.innerHTML = `<h3 style="margin-bottom:1rem;">${ICON('file')} Документы</h3><p class="device-docs-empty">Загрузка...</p>`;
+      const docs = await getDeviceDocuments(dev.id);
+      renderDocs(docs);
+    }
+
     document.getElementById('deviceInfoModalOverlay').classList.add('active');
   }
   window.openDeviceInfoModal = openDeviceInfoModal;
@@ -5422,6 +5497,87 @@
     });
   }
 
+  // Загрузка документа и привязка его к выбранным устройствам
+  function initDocUpload() {
+    const btn = document.getElementById('uploadDocBtn'),
+      inp = document.getElementById('uploadDocFileInput');
+    if (!btn || !inp) return;
+    const newBtn = btn.cloneNode(true);
+    btn.parentNode.replaceChild(newBtn, btn);
+    const newInp = inp.cloneNode(true);
+    inp.parentNode.replaceChild(newInp, inp);
+    newBtn.addEventListener('click', () => {
+      const targets = getDevicesForOutput();
+      if (!targets.length) {
+        alert('Нет устройств для прикрепления документа');
+        return;
+      }
+      newInp.click();
+    });
+    newInp.addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const targets = getDevicesForOutput();
+      if (!targets.length) {
+        alert('Нет устройств для прикрепления документа');
+        return;
+      }
+      const deviceIds = [...new Set(targets.map(d => d.id))];
+      const reader = new FileReader();
+      reader.onload = async function (ev) {
+        try {
+          const dataBase64 = String(ev.target.result || '').split(',')[1] || '';
+          await apiPost(API.documents, {
+            deviceIds,
+            fileName: file.name,
+            mime: file.type || 'application/octet-stream',
+            dataBase64,
+            uploadedBy: currentUser,
+          });
+          showToast(
+            `Документ «${file.name}» прикреплён к ${deviceIds.length} устройств(ам)`
+          );
+        } catch (ex) {
+          alert('Не удалось загрузить документ');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Список документов устройства (метаданные) с сервера
+  async function getDeviceDocuments(deviceId) {
+    try {
+      const r = await fetch(
+        API.documents + '?deviceId=' + encodeURIComponent(deviceId)
+      );
+      if (!r.ok) return [];
+      return await r.json();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // Читает содержимое документа как base64 (нужно для восстановления)
+  async function readDocumentBase64(docId) {
+    try {
+      const r = await fetch(
+        API.documents + '/download?id=' + encodeURIComponent(docId)
+      );
+      if (!r.ok) return '';
+      const blob = await r.blob();
+      return await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () =>
+          resolve(String(fr.result || '').split(',')[1] || '');
+        fr.onerror = () => reject(new Error('read error'));
+        fr.readAsDataURL(blob);
+      });
+    } catch (e) {
+      return '';
+    }
+  }
+
   // Счётчик цифр статистики (лёгкий count-up)
   function animateCount(el, value) {
     if (!el) return;
@@ -5865,6 +6021,7 @@
     initCreateSectionModal();
     initExportButtons();
     initImportButtons();
+    initDocUpload();
     initDeviceEditModal();
     initAddRecordModal();
     initAddDeviceModal();
